@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>计算机组成原理 · 冲 90+ 作战站（王聪班）</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231e4b8f'/><text x='16' y='21' text-anchor='middle' font-size='13' font-weight='800' fill='white' font-family='sans-serif'>CO</text></svg>" />
+  <meta name="description" content="计算机组成原理期末冲 90+ 作战站：71 页复习 PPT 原理精讲、5 合 1 交互步进演算自检器、5 大王牌大题 SOP、223 题全解析刷题库、2 套闭卷仿真模考与 Cloudflare D1 多端同步。" />
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="./css/style.css?v=2" />
+  <script defer src="./vendor/katex/katex.min.js"></script>
+  <script defer src="./vendor/katex/auto-render.min.js"></script>
+  <script defer src="./js/data-plan.js?v=2"></script>
+  <script defer src="./js/data-chapters.js?v=2"></script>
+  <script defer src="./js/data-big.js?v=2"></script>
+  <script defer src="./js/data-bank.js?v=2"></script>
+  <script defer src="./js/tools.js?v=2"></script>
+  <script defer src="./js/sync.js?v=2"></script>
+  <script defer src="./js/app.js?v=2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menuToggle" class="icon-btn mobile-only" aria-label="展开导航">☰</button>
+      <a href="#overview" class="brand" data-route="overview">
+        <span class="brand-badge">CO</span>
+        <div class="brand-text">
+          <span class="brand-title">计算机组成原理 · 冲 90+ 作战站</span>
+          <span class="brand-sub">王聪班 · 2026秋 · 原理讲透 + 步进演算 + 223 题库</span>
+        </div>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <div class="countdown-pill" id="countdownPill" title="2027-01-08 期末考试倒计时">
+        <span class="dot"></span>
+        <span id="countdownText">距 1.8 考试</span>
+      </div>
+      <div class="progress-pill" title="11 天路线与知识点综合掌握度">
+        <span id="globalProgressText">0%</span>
+        <div class="mini-bar"><div class="mini-bar-fill" id="globalProgressFill"></div></div>
+      </div>
+      <button id="cloudBtn" class="cloud-btn" data-state="local" title="多设备云端同步与 JSON 备份" aria-label="多设备云端同步与 JSON 备份">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 18.5H6a4.5 4.5 0 0 1-.5-9A6.9 6.9 0 0 1 19 9a4.9 4.9 0 0 1 .1 9.5h-1M9 16l2.2 2.2L16 13"/></svg>
+        <span id="cloudLabel">云同步</span>
+      </button>
+      <button id="themeToggle" class="icon-btn" title="切换深色/浅色模式" aria-label="切换深色/浅色模式">◐</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-inner">
+        <div class="nav-group">
+          <div class="nav-group-label">总控与工具</div>
+          <a href="#overview" class="nav-item active" data-route="overview">
+            <span class="nav-icon">🗺️</span>
+            <span>11 天碎片路线 &amp; 考情</span>
+          </a>
+          <a href="#tools" class="nav-item" data-route="tools">
+            <span class="nav-icon">🧮</span>
+            <span>6 合 1 交互步进演算器</span>
+            <span class="nav-badge accent">核心</span>
+          </a>
+          <a href="#cheatsheet" class="nav-item" data-route="cheatsheet">
+            <span class="nav-icon">⚡</span>
+            <span>考前 15 分钟急救总表</span>
+          </a>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">原理精讲（紧贴 71 页复习 PPT）</div>
+          <a href="#ch1" class="nav-item" data-route="ch1">
+            <span class="nav-tag">第1章</span>
+            <span>系统概述 &amp; 性能公式</span>
+            <span class="check-dot" data-ch-dot="ch1"></span>
+          </a>
+          <a href="#ch2" class="nav-item" data-route="ch2">
+            <span class="nav-tag hot">第2章</span>
+            <span>数据表示 · 定点乘 · 浮点</span>
+            <span class="check-dot" data-ch-dot="ch2"></span>
+          </a>
+          <a href="#ch3" class="nav-item" data-route="ch3">
+            <span class="nav-tag">第3章</span>
+            <span>系统总线 · 判优 · 互锁</span>
+            <span class="check-dot" data-ch-dot="ch3"></span>
+          </a>
+          <a href="#ch4" class="nav-item" data-route="ch4">
+            <span class="nav-tag hot">第4章</span>
+            <span>存储 · 74LS138 · Cache</span>
+            <span class="check-dot" data-ch-dot="ch4"></span>
+          </a>
+          <a href="#ch5" class="nav-item" data-route="ch5">
+            <span class="nav-tag hot">第5章</span>
+            <span>指令系统 · 10 种寻址</span>
+            <span class="check-dot" data-ch-dot="ch5"></span>
+          </a>
+          <a href="#ch6" class="nav-item" data-route="ch6">
+            <span class="nav-tag">第6章</span>
+            <span>输入输出 · DMA 窃取</span>
+            <span class="check-dot" data-ch-dot="ch6"></span>
+          </a>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">刷题 · 大题 · 全真模考</div>
+          <a href="#big" class="nav-item" data-route="big">
+            <span class="nav-icon">🔥</span>
+            <span>5 大王牌计算/画图大题</span>
+            <span class="nav-badge" id="bigBadge">0/13</span>
+          </a>
+          <a href="#bank" class="nav-item" data-route="bank">
+            <span class="nav-icon">🎯</span>
+            <span>223 题全解析刷题库</span>
+            <span class="nav-badge" id="bankBadge">0/223</span>
+          </a>
+          <a href="#bank?onlyWrong=1" class="nav-item" data-route="wrong">
+            <span class="nav-icon">📌</span>
+            <span>我的个人错题本</span>
+            <span class="nav-badge warn" id="wrongBadge">0</span>
+          </a>
+          <a href="#mocks" class="nav-item" data-route="mocks">
+            <span class="nav-icon">⏱️</span>
+            <span>闭卷仿真模拟卷 (A / B)</span>
+          </a>
+        </div>
+
+        <div class="sidebar-footer">
+          <div class="rule-callout">
+            <strong>老师点名三大压轴</strong>：定点数原码一位乘 · 补码浮点数加减 · 74LS138 主存连接图（外加 Cache 划分与指令寻址）。
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div id="backdrop" class="backdrop"></div>
+
+    <main class="main" id="mainContent" tabindex="-1">
+      <div class="loading-state">正在加载计算机组成原理作战站…</div>
+    </main>
+  </div>
+
+  <dialog id="cloudDlg" class="cloud-dialog"></dialog>
+  <input id="importer" type="file" accept=".json,application/json" hidden />
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

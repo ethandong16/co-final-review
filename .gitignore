@@ -1,0 +1,26 @@
+# Raw courseware & local temporary files (never push to public GitHub repo)
+*.pptx
+*.ppt
+*.docx
+*.doc
+*.xlsx
+*.xls
+*.pdf
+*.zip
+~$*
+
+01第一章/
+02第二章/
+03第三章/
+04第四章/
+05第五章/
+06第六章/
+07第七章/
+
+.wrangler/
+worker/.wrangler/
+worker/.dev.vars
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
