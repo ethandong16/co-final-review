@@ -979,130 +979,515 @@ window.CO_APP = (function () {
     );
   }
 
-  // ==================== CLOUD SYNC DIALOG ====================
-  function openCloudDialog() {
+  // ==================== ACCESS GATE & CLOUD SYNC DIALOG ====================
+  let pendingWelcomeAuth = null;
+  let onboardingNewUser = false;
+
+  function getInviteFromUrl() {
+    const qp = new URLSearchParams(location.search).get('invite');
+    if (qp) return qp.trim();
+    const m = location.hash.match(/invite=([A-Za-z0-9-]+)/);
+    return m ? m[1].trim() : '';
+  }
+
+  function clearInviteFromUrl() {
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has('invite')) {
+        u.searchParams.delete('invite');
+        history.replaceState(null, '', u.pathname + u.search + (u.hash || '#overview'));
+      }
+    } catch {}
+  }
+
+  function fmtTs(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts * 1000);
+    return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+
+  function renderAccessGate(noticeMsg = '') {
+    const gate = document.getElementById('accessGate');
+    if (!gate) return;
+
+    // Post-redemption screen: make sure the newly invited user copies their 24-char sync code
+    if (pendingWelcomeAuth) {
+      const a = pendingWelcomeAuth;
+      gate.innerHTML = `
+        <div class="gate-card">
+          <div class="gate-brand">
+            <span class="brand-badge">CO</span>
+            <div>
+              <h1 class="gate-title">专属复习空间已创建</h1>
+              <p class="gate-sub">你的刷题进度、错题本与模考记录将与他人完全隔离</p>
+            </div>
+          </div>
+          <div class="gate-success-box">
+            <div style="font-weight:700;color:var(--green);margin-bottom:4px">请务必保存你的 24 位个人同步码</div>
+            <div style="font-size:12.5px;color:var(--text-muted)">换手机/平板/电脑或清除浏览器缓存后，凭此同步码登录即可找回你的全部进度。</div>
+            <input id="welcomeSyncCode" class="sync-code-box" readonly value="${esc(a.code)}" style="margin-bottom:8px" />
+            <div class="btn-row">
+              <button class="btn sm primary" id="copyWelcomeCodeBtn">复制个人同步码</button>
+            </div>
+          </div>
+          <div id="gateMsg" class="gate-msg ok"></div>
+          <button class="btn primary" id="enterWorkbenchBtn" style="width:100%;margin-top:8px">我已保存，进入作战站 →</button>
+        </div>`;
+
+      gate.querySelector('#copyWelcomeCodeBtn').addEventListener('click', async () => {
+        const val = gate.querySelector('#welcomeSyncCode').value;
+        try {
+          await navigator.clipboard.writeText(val);
+          gate.querySelector('#gateMsg').textContent = '✓ 已复制到剪贴板！建议发到微信收藏或备忘录。';
+        } catch {
+          gate.querySelector('#welcomeSyncCode').select();
+          gate.querySelector('#gateMsg').textContent = '已选中，请按 Ctrl+C 复制。';
+        }
+      });
+
+      gate.querySelector('#enterWorkbenchBtn').addEventListener('click', () => {
+        pendingWelcomeAuth = null;
+        clearInviteFromUrl();
+        syncGateState();
+      });
+      return;
+    }
+
+    const urlInvite = getInviteFromUrl();
+    const initialTab = urlInvite ? 'invite' : 'login';
+
+    gate.innerHTML = `
+      <div class="gate-card">
+        <div class="gate-brand">
+          <span class="brand-badge">CO</span>
+          <div>
+            <h1 class="gate-title">计算机组成原理 · 冲 90+ 作战站</h1>
+            <p class="gate-sub">王聪班 2026秋 · 受邀访问 · 每人独立隔离空间</p>
+          </div>
+        </div>
+        <div class="gate-tabs" role="tablist">
+          <button class="gate-tab ${initialTab === 'invite' ? 'active' : ''}" data-gate-tab="invite">凭邀请码加入</button>
+          <button class="gate-tab ${initialTab === 'login' ? 'active' : ''}" data-gate-tab="login">已有同步码登录</button>
+        </div>
+
+        <div id="gatePanelInvite" style="display:${initialTab === 'invite' ? 'block' : 'none'}">
+          <div class="gate-field">
+            <label for="gateInviteInput">12 位邀请码</label>
+            <input id="gateInviteInput" class="gate-input mono" placeholder="XXXX-XXXX-XXXX" value="${esc(urlInvite)}" autocomplete="off" />
+          </div>
+          <div class="gate-field">
+            <label for="gateLabelInput">你的昵称或备注（可选）</label>
+            <input id="gateLabelInput" class="gate-input" placeholder="如：张三 / 小王（方便识别自己设备）" maxlength="24" autocomplete="off" />
+          </div>
+          <button class="btn primary" id="gateRedeemBtn" style="width:100%">兑换邀请码并创建专属空间</button>
+        </div>
+
+        <div id="gatePanelLogin" style="display:${initialTab === 'login' ? 'block' : 'none'}">
+          <div class="gate-field">
+            <label for="gateLoginInput">24 位个人同步码</label>
+            <input id="gateLoginInput" class="gate-input mono" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
+          </div>
+          <button class="btn primary" id="gateLoginBtn" style="width:100%">登录我的专属空间</button>
+        </div>
+
+        <div id="gateMsg" class="gate-msg ${noticeMsg ? 'err' : ''}">${esc(noticeMsg)}</div>
+        <div class="gate-foot">
+          • 本站采用邀请制 + Cloudflare D1 隔离存储，每位同学拥有独立的 24 位个人同步码。<br />
+          • D1 仅存同步码 SHA-256 摘要，不同同学之间的刷题、错题本与模考记录完全隔离。
+        </div>
+      </div>`;
+
+    const msgEl = gate.querySelector('#gateMsg');
+    const setGateMsg = (text, kind = '') => {
+      msgEl.className = 'gate-msg' + (kind ? ' ' + kind : '');
+      msgEl.textContent = text;
+    };
+
+    gate.querySelectorAll('.gate-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.gateTab;
+        gate.querySelectorAll('.gate-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        gate.querySelector('#gatePanelInvite').style.display = t === 'invite' ? 'block' : 'none';
+        gate.querySelector('#gatePanelLogin').style.display = t === 'login' ? 'block' : 'none';
+        setGateMsg('');
+      });
+    });
+
+    const submitRedeem = async () => {
+      const btn = gate.querySelector('#gateRedeemBtn');
+      const inviteCode = gate.querySelector('#gateInviteInput').value.trim();
+      const label = gate.querySelector('#gateLabelInput').value.trim();
+      if (!inviteCode) return setGateMsg('请先输入 12 位邀请码。', 'err');
+      btn.disabled = true;
+      setGateMsg('正在核验邀请码并创建你的隔离空间…');
+      onboardingNewUser = true;
+      try {
+        const created = await window.CO_SYNC.redeemInvite(inviteCode, label);
+        pendingWelcomeAuth = created;
+        onboardingNewUser = false;
+        syncGateState();
+      } catch (err) {
+        onboardingNewUser = false;
+        btn.disabled = false;
+        setGateMsg(err.message, 'err');
+      }
+    };
+
+    const submitLogin = async () => {
+      const btn = gate.querySelector('#gateLoginBtn');
+      const code = gate.querySelector('#gateLoginInput').value.trim();
+      if (!code) return setGateMsg('请先粘贴 24 位个人同步码。', 'err');
+      btn.disabled = true;
+      setGateMsg('正在校验同步码并加载你的专属空间…');
+      try {
+        await window.CO_SYNC.loginWithCode(code);
+        clearInviteFromUrl();
+        toast('欢迎回来，已加载你的专属空间！');
+      } catch (err) {
+        btn.disabled = false;
+        setGateMsg(err.message, 'err');
+      }
+    };
+
+    gate.querySelector('#gateRedeemBtn').addEventListener('click', submitRedeem);
+    gate.querySelector('#gateLoginBtn').addEventListener('click', submitLogin);
+    gate.querySelector('#gateInviteInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitRedeem(); });
+    gate.querySelector('#gateLabelInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitRedeem(); });
+    gate.querySelector('#gateLoginInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLogin(); });
+  }
+
+  function syncGateState(noticeMsg = '') {
+    const auth = window.CO_SYNC.getAuth();
+    if (!auth || pendingWelcomeAuth) {
+      document.body.classList.add('locked');
+      const main = document.getElementById('mainContent');
+      if (main) main.innerHTML = '';
+      const dlg = document.getElementById('cloudDlg');
+      if (dlg && dlg.open) dlg.close();
+      renderAccessGate(noticeMsg);
+      return;
+    }
+    document.body.classList.remove('locked');
+    applyTheme();
+    updateBadges();
+    navigate(location.hash || '#overview');
+  }
+
+  function openCloudDialog(activeTab = 'account') {
     const dlg = document.getElementById('cloudDlg');
     const auth = window.CO_SYNC.getAuth();
+    if (!auth) {
+      syncGateState();
+      return;
+    }
+    const isAdmin = window.CO_SYNC.isAdmin();
+    const tab = isAdmin && activeTab === 'invites' ? 'invites' : 'account';
+
     dlg.innerHTML = `
       <div class="dlg-head">
-        <h2>☁️ Cloudflare D1 多平台进度同步</h2>
+        <h2>☁️ 个人隔离空间 &amp; 云端同步</h2>
         <button class="icon-btn" id="dlgClose" aria-label="关闭">✕</button>
       </div>
+      ${
+        isAdmin
+          ? `<div class="dlg-tabs">
+              <button class="dlg-tab ${tab === 'account' ? 'active' : ''}" data-dlg-tab="account">我的空间与同步</button>
+              <button class="dlg-tab ${tab === 'invites' ? 'active' : ''}" data-dlg-tab="invites">🔑 邀请与成员管理</button>
+            </div>`
+          : ''
+      }
       <div class="dlg-body">
-        <div id="syncStatusText" style="font-weight:600;color:var(--primary)"></div>
         ${
-          auth
+          tab === 'account'
             ? `
+          <div id="syncStatusText" style="font-weight:600;color:var(--primary)"></div>
           <div class="dlg-block">
-            <h3>我的 24 位个人同步码（档案 ${esc(auth.id.slice(0, 6).toUpperCase())}）</h3>
-            <p style="margin:0 0 6px;color:var(--text-muted)">在手机/平板/另一台电脑打开本站 → 点击右上角「云同步」→ 输入此同步码即可双向实时合并进度（D1 仅存 SHA-256 摘要）。</p>
+            <h3>我的专属档案（${esc(auth.id.slice(0, 6).toUpperCase())}${isAdmin ? ' · 管理员' : ' · 受邀成员'}）</h3>
+            <p style="margin:0 0 6px;color:var(--text-muted)">在手机/平板/另一台电脑打开本站 → 选择「已有同步码登录」→ 粘贴下方 24 位同步码即可双向实时同步（D1 仅存 SHA-256 摘要，与他人完全隔离）。</p>
             <input id="mySyncCode" class="sync-code-box" readonly value="${esc(auth.code)}" />
             <div class="btn-row">
               <button class="btn sm primary" id="copyCodeBtn">复制个人同步码</button>
               <button class="btn sm" id="syncNowBtn">立即同步核对</button>
-              <button class="btn sm danger" id="disconnectBtn">退出云端同步</button>
+              <button class="btn sm danger" id="disconnectBtn">退出登录 / 切换账号</button>
+            </div>
+            <div class="inline-edit-row">
+              <input id="profileLabelInput" value="${esc(auth.label || '')}" placeholder="设置我的昵称/备注（可选）" maxlength="24" />
+              <button class="btn sm" id="saveLabelBtn">保存昵称</button>
+            </div>
+          </div>
+          <div id="dlgMsg" style="font-size:13px;color:var(--amber)"></div>
+          <div class="dlg-block">
+            <h3>本地 JSON 备份（离线兜底）</h3>
+            <div class="btn-row">
+              <button class="btn sm" id="exportJsonBtn">导出进度备份 (.json)</button>
+              <button class="btn sm" id="importJsonBtn">导入备份文件</button>
             </div>
           </div>`
             : `
           <div class="dlg-block">
-            <h3>方式一：首次开启多端同步（免注册）</h3>
-            <p style="margin:0 0 10px;color:var(--text-muted)">一键生成 24 位个人同步码，并把当前本机已有进度自动上传到 Cloudflare D1。</p>
-            <button class="btn primary" id="createProfileBtn">✨ 一键生成个人同步码并开启同步</button>
+            <h3>✨ 生成新邀请链接</h3>
+            <p style="margin:0 0 8px;color:var(--text-muted)">发给同学后，对方点开链接即可一键创建各自完全隔离的复习空间。</p>
+            <div class="invite-form-grid">
+              <input id="invNote" placeholder="备注（如：张三 / 计科1班）" maxlength="40" />
+              <select id="invMaxUses" title="可用次数">
+                <option value="1" selected>限用 1 次（单人）</option>
+                <option value="3">限用 3 次</option>
+                <option value="5">限用 5 次</option>
+                <option value="10">限用 10 次</option>
+                <option value="30">限用 30 次</option>
+              </select>
+              <select id="invExpire" title="有效期">
+                <option value="">永不过期</option>
+                <option value="3">3 天内有效</option>
+                <option value="7" selected>7 天内有效</option>
+                <option value="30">30 天内有效</option>
+              </select>
+            </div>
+            <button class="btn sm primary" id="createInviteBtn">生成邀请链接</button>
+            <div id="newInviteResult" style="margin-top:10px"></div>
+          </div>
+          <div id="dlgMsg" style="font-size:13px;color:var(--amber)"></div>
+          <div class="dlg-block">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <h3 style="margin:0">邀请码列表</h3>
+              <button class="btn sm" id="refreshInvitesBtn">刷新</button>
+            </div>
+            <div id="inviteListBox" class="invite-list"><div style="color:var(--text-muted)">正在加载邀请列表…</div></div>
           </div>
           <div class="dlg-block">
-            <h3>方式二：在其他设备登录已有进度</h3>
-            <p style="margin:0 0 6px;color:var(--text-muted)">粘贴原设备的 24 位个人同步码（支持带连字符或空格）：</p>
-            <input id="loginCodeInput" class="sync-code-box" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
-            <button class="btn primary" id="loginCodeBtn">绑定并合并云端进度</button>
+            <h3 style="margin:0 0 6px">已加入成员（隔离空间）</h3>
+            <div id="memberListBox" class="member-list"><div style="color:var(--text-muted)">正在加载成员列表…</div></div>
           </div>`
         }
-        <div id="dlgMsg" style="font-size:13px;color:var(--amber)"></div>
-        <div class="dlg-block">
-          <h3>本地 JSON 备份（离线兜底）</h3>
-          <div class="btn-row">
-            <button class="btn sm" id="exportJsonBtn">导出进度备份 (.json)</button>
-            <button class="btn sm" id="importJsonBtn">导入备份文件</button>
-          </div>
-        </div>
       </div>`;
+
     window.CO_SYNC.updateCloudUI();
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
 
-    const setMsg = (m) => (dlg.querySelector('#dlgMsg').textContent = m);
+    const setMsg = (m) => {
+      const el = dlg.querySelector('#dlgMsg');
+      if (el) el.textContent = m;
+    };
+
     dlg.querySelector('#dlgClose').addEventListener('click', () => dlg.close());
-    dlg.querySelector('#exportJsonBtn').addEventListener('click', () => {
-      window.CO_SYNC.exportBackup();
-      toast('已导出 JSON 备份');
-    });
-    dlg.querySelector('#importJsonBtn').addEventListener('click', () => {
-      dlg.close();
-      document.getElementById('importer').click();
+    dlg.querySelectorAll('.dlg-tab').forEach((btn) => {
+      btn.addEventListener('click', () => openCloudDialog(btn.dataset.dlgTab));
     });
 
-    dlg.querySelector('#createProfileBtn')?.addEventListener('click', async (e) => {
-      e.target.disabled = true;
-      setMsg('正在连接 Cloudflare D1 创建个人档案…');
+    if (tab === 'account') {
+      dlg.querySelector('#exportJsonBtn').addEventListener('click', () => {
+        window.CO_SYNC.exportBackup();
+        toast('已导出 JSON 备份');
+      });
+      dlg.querySelector('#importJsonBtn').addEventListener('click', () => {
+        dlg.close();
+        document.getElementById('importer').click();
+      });
+      dlg.querySelector('#copyCodeBtn').addEventListener('click', async () => {
+        const val = dlg.querySelector('#mySyncCode').value;
+        try {
+          await navigator.clipboard.writeText(val);
+          setMsg('已复制到剪贴板，请妥善保存！');
+        } catch {
+          dlg.querySelector('#mySyncCode').select();
+          setMsg('已选中，请按 Ctrl+C 复制。');
+        }
+      });
+      dlg.querySelector('#syncNowBtn').addEventListener('click', async () => {
+        setMsg('正在与云端核对…');
+        const ok = await window.CO_SYNC.flush();
+        setMsg(ok ? '✓ 已与云端完全一致。' : '暂时未连上云端，请稍后重试。');
+      });
+      dlg.querySelector('#saveLabelBtn').addEventListener('click', async (e) => {
+        const val = dlg.querySelector('#profileLabelInput').value.trim();
+        e.target.disabled = true;
+        try {
+          await window.CO_SYNC.updateLabel(val);
+          setMsg('✓ 昵称已更新。');
+          toast('昵称已保存');
+        } catch (err) {
+          setMsg(err.message);
+        } finally {
+          e.target.disabled = false;
+        }
+      });
+      dlg.querySelector('#disconnectBtn').addEventListener('click', async () => {
+        if (!confirm('确认已保存好 24 位个人同步码？退出后页面将锁定，可重新输入同步码或切换其他账号。')) return;
+        await window.CO_SYNC.disconnect();
+        toast('已退出登录');
+      });
+      return;
+    }
+
+    // Admin invites tab
+    async function loadInvitesData() {
+      const invBox = dlg.querySelector('#inviteListBox');
+      const memBox = dlg.querySelector('#memberListBox');
       try {
-        await window.CO_SYNC.createProfile();
-        toast('已生成个人同步码并开启云端同步！');
-        openCloudDialog();
+        const data = await window.CO_SYNC.listInvites();
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (!data.invites.length) {
+          invBox.innerHTML = '<div style="color:var(--text-muted)">暂无邀请码，点击上方按钮生成一个吧。</div>';
+        } else {
+          invBox.innerHTML = data.invites
+            .map((inv) => {
+              const expired = inv.expiresAt && inv.expiresAt <= nowSec;
+              const exhausted = inv.usedCount >= inv.maxUses;
+              let pill = '<span class="status-pill ok">可用</span>';
+              if (inv.revoked) pill = '<span class="status-pill bad">已吊销</span>';
+              else if (expired) pill = '<span class="status-pill bad">已过期</span>';
+              else if (exhausted) pill = '<span class="status-pill warn">已用完</span>';
+              const active = !inv.revoked && !expired && !exhausted;
+              return `
+                <div class="invite-row">
+                  <div class="invite-meta">
+                    <div class="invite-code-line">
+                      <code>${esc(inv.code)}</code>
+                      ${pill}
+                      <span>已用 ${inv.usedCount}/${inv.maxUses}</span>
+                    </div>
+                    <div style="color:var(--text-muted);margin-top:2px">
+                      ${inv.note ? `备注：${esc(inv.note)} · ` : ''}创建于 ${fmtTs(inv.createdAt)}${inv.expiresAt ? ` · 截止 ${fmtTs(inv.expiresAt)}` : ''}
+                    </div>
+                  </div>
+                  <div class="btn-row" style="flex-shrink:0">
+                    ${active ? `<button class="btn sm" data-copy-inv="${esc(inv.code)}">复制链接</button>` : ''}
+                    ${!inv.revoked ? `<button class="btn sm danger" data-revoke-inv="${esc(inv.id)}">吊销</button>` : ''}
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+          invBox.querySelectorAll('[data-copy-inv]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const link = window.CO_SYNC.buildInviteUrl(b.dataset.copyInv);
+              try {
+                await navigator.clipboard.writeText(link);
+                toast('已复制邀请链接！');
+              } catch {
+                setMsg('邀请链接：' + link);
+              }
+            });
+          });
+          invBox.querySelectorAll('[data-revoke-inv]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              if (!confirm('确认吊销该邀请码？吊销后无法再用它注册新空间（已加入的同学不受影响）。')) return;
+              b.disabled = true;
+              try {
+                await window.CO_SYNC.revokeInvite(b.dataset.revokeInv);
+                toast('已吊销邀请码');
+                loadInvitesData();
+              } catch (err) {
+                setMsg(err.message);
+                b.disabled = false;
+              }
+            });
+          });
+        }
+
+        memBox.innerHTML = data.profiles
+          .map(
+            (p) => `
+            <div class="member-row">
+              <div class="invite-meta">
+                <div class="invite-code-line">
+                  <strong>${esc(p.label || '未命名成员')}</strong>
+                  <code>${esc(p.id.slice(0, 6).toUpperCase())}</code>
+                  ${p.role === 'admin' ? '<span class="status-pill admin">管理员</span>' : '<span class="status-pill ok">隔离成员</span>'}
+                </div>
+                <div style="color:var(--text-muted);margin-top:2px">同步版本 v${p.version} · 最近活跃 ${fmtTs(p.updated)}</div>
+              </div>
+              ${
+                p.role !== 'admin'
+                  ? `<button class="btn sm danger" data-del-prof="${esc(p.id)}">移除</button>`
+                  : ''
+              }
+            </div>`
+          )
+          .join('');
+
+        memBox.querySelectorAll('[data-del-prof]').forEach((b) => {
+          b.addEventListener('click', async () => {
+            if (!confirm('确认移除该成员的云端档案？移除后对方同步码将失效。')) return;
+            b.disabled = true;
+            try {
+              await window.CO_SYNC.deleteProfile(b.dataset.delProf);
+              toast('已移除成员档案');
+              loadInvitesData();
+            } catch (err) {
+              setMsg(err.message);
+              b.disabled = false;
+            }
+          });
+        });
       } catch (err) {
-        e.target.disabled = false;
         setMsg(err.message);
       }
-    });
+    }
 
-    dlg.querySelector('#loginCodeBtn')?.addEventListener('click', async (e) => {
-      const code = dlg.querySelector('#loginCodeInput').value.trim();
-      if (!code) return setMsg('请先粘贴 24 位个人同步码。');
+    dlg.querySelector('#refreshInvitesBtn').addEventListener('click', loadInvitesData);
+    dlg.querySelector('#createInviteBtn').addEventListener('click', async (e) => {
+      const note = dlg.querySelector('#invNote').value.trim();
+      const maxUses = Number(dlg.querySelector('#invMaxUses').value);
+      const expRaw = dlg.querySelector('#invExpire').value;
+      const expiresInDays = expRaw ? Number(expRaw) : null;
       e.target.disabled = true;
-      setMsg('正在校验同步码并合并云端进度…');
+      setMsg('');
       try {
-        await window.CO_SYNC.loginWithCode(code);
-        toast('已成功同步云端进度！');
-        openCloudDialog();
+        const res = await window.CO_SYNC.createInvite({ note, maxUses, expiresInDays });
+        const inv = res.invite;
+        const link = window.CO_SYNC.buildInviteUrl(inv.code);
+        const shareText = `【计算机组成原理 · 冲 90+ 作战站】邀请你加入（每人独立空间，进度完全隔离）：\n${link}\n邀请码：${inv.code}`;
+        const box = dlg.querySelector('#newInviteResult');
+        box.innerHTML = `
+          <div class="gate-success-box" style="margin:0">
+            <div style="font-weight:700;color:var(--green);margin-bottom:4px">邀请链接已生成（${esc(inv.code)}）</div>
+            <input class="sync-code-box" readonly value="${esc(link)}" style="font-size:12.5px;margin:4px 0 8px" />
+            <div class="btn-row">
+              <button class="btn sm primary" id="copyNewLinkBtn">复制链接</button>
+              <button class="btn sm" id="copyNewTextBtn">复制邀请文案</button>
+            </div>
+          </div>`;
+        box.querySelector('#copyNewLinkBtn').addEventListener('click', async () => {
+          await navigator.clipboard.writeText(link);
+          toast('已复制邀请链接！');
+        });
+        box.querySelector('#copyNewTextBtn').addEventListener('click', async () => {
+          await navigator.clipboard.writeText(shareText);
+          toast('已复制邀请文案，可直接发微信/QQ！');
+        });
+        dlg.querySelector('#invNote').value = '';
+        loadInvitesData();
       } catch (err) {
-        e.target.disabled = false;
         setMsg(err.message);
+      } finally {
+        e.target.disabled = false;
       }
     });
 
-    dlg.querySelector('#copyCodeBtn')?.addEventListener('click', async () => {
-      const val = dlg.querySelector('#mySyncCode').value;
-      try {
-        await navigator.clipboard.writeText(val);
-        setMsg('已复制到剪贴板，请妥善保存！');
-      } catch {
-        dlg.querySelector('#mySyncCode').select();
-        setMsg('已选中，请按 Ctrl+C 复制。');
-      }
-    });
-
-    dlg.querySelector('#syncNowBtn')?.addEventListener('click', async () => {
-      setMsg('正在与云端核对…');
-      const ok = await window.CO_SYNC.flush();
-      setMsg(ok ? '✓ 已与云端完全一致。' : '暂时未连上云端，请稍后重试。');
-    });
-
-    dlg.querySelector('#disconnectBtn')?.addEventListener('click', async () => {
-      if (!confirm('确认已保存好 24 位个人同步码？退出后此设备将停止同步（本机进度仍会保留）。')) return;
-      await window.CO_SYNC.disconnect();
-      toast('已退出云端同步');
-      openCloudDialog();
-    });
+    loadInvitesData();
   }
 
   // ==================== BOOT ====================
   function boot() {
-    window.CO_SYNC.init(() => {
-      applyTheme();
-      updateBadges();
-      // Gently re-render active view when remote edits arrive and user isn't typing
-      const activeEl = document.activeElement;
-      if (!activeEl || !activeEl.matches('input, textarea, select')) {
-        navigate(location.hash || '#overview');
+    window.CO_SYNC.init(
+      () => {
+        if (!window.CO_SYNC.getAuth() || pendingWelcomeAuth) return;
+        applyTheme();
+        updateBadges();
+        const activeEl = document.activeElement;
+        if (!activeEl || !activeEl.matches('input, textarea, select')) {
+          navigate(location.hash || '#overview');
+        }
+      },
+      (nextAuth, noticeMsg) => {
+        if (onboardingNewUser && nextAuth) {
+          pendingWelcomeAuth = nextAuth;
+          onboardingNewUser = false;
+        }
+        syncGateState(noticeMsg || '');
       }
-    });
+    );
 
     applyTheme();
     updateCountdown();
@@ -1113,7 +1498,7 @@ window.CO_APP = (function () {
       applyTheme();
       window.CO_SYNC.touch();
     });
-    document.getElementById('cloudBtn').addEventListener('click', openCloudDialog);
+    document.getElementById('cloudBtn').addEventListener('click', () => openCloudDialog('account'));
     document.getElementById('menuToggle').addEventListener('click', () => {
       document.getElementById('sidebar').classList.toggle('open');
       document.getElementById('backdrop').classList.toggle('show');
@@ -1131,8 +1516,12 @@ window.CO_APP = (function () {
       e.target.value = '';
     });
 
-    window.addEventListener('hashchange', () => navigate(location.hash || '#overview'));
-    navigate(location.hash || '#overview');
+    window.addEventListener('hashchange', () => {
+      if (window.CO_SYNC.getAuth() && !pendingWelcomeAuth) {
+        navigate(location.hash || '#overview');
+      }
+    });
+    syncGateState();
   }
 
   document.addEventListener('DOMContentLoaded', boot);

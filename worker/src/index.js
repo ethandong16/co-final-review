@@ -1,7 +1,8 @@
-// Cloudflare Worker + D1 multi-device progress sync backend for CO Final Review.
-// Adapted from nihongo-2327: 24-char sync code (only SHA-256 stored in D1),
-// optimistic locking (version + 409 conflict payload for client 3-way merge),
-// strict CORS allowlist for GitHub Pages + localhost development.
+// Cloudflare Worker + D1 multi-user isolated progress sync backend for CO Final Review.
+// - Invite-only onboarding: 12-char single/limited-use invite codes managed by admin
+// - Per-user isolation: 24-char personal sync code (only SHA-256 stored in D1)
+// - Optimistic locking (version + 409 conflict payload for client 3-way merge)
+// - Strict CORS allowlist for GitHub Pages + localhost development
 
 import { validState } from './validate.js';
 
@@ -31,7 +32,7 @@ function baseHeaders(corsOrigin) {
   if (corsOrigin) {
     h['Access-Control-Allow-Origin'] = corsOrigin;
     h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    h['Access-Control-Allow-Headers'] = 'Content-Type, X-Study, X-Sync-Code';
+    h['Access-Control-Allow-Headers'] = 'Content-Type, X-Study, X-Sync-Code, X-Admin-Secret';
     h['Access-Control-Max-Age'] = '86400';
   }
   return h;
@@ -45,8 +46,8 @@ function err(status, message, corsOrigin) {
   return json({ error: message }, status, corsOrigin);
 }
 
-function newCode() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => ALPHABET[b & 31]).join('');
+function randomCode(len) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(len)), (b) => ALPHABET[b & 31]).join('');
 }
 
 function prettyCode(code) {
@@ -60,8 +61,19 @@ function normalizeCode(raw) {
     .replace(/[-\s]/g, '');
 }
 
-function validCode(code) {
+function validSyncCode(code) {
   return code.length === 24 && Array.from(code).every((c) => ALPHABET.includes(c));
+}
+
+function validInviteCode(code) {
+  return code.length === 12 && Array.from(code).every((c) => ALPHABET.includes(c));
+}
+
+function cleanText(raw, maxLen) {
+  return String(raw || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
 }
 
 async function fingerprint(code) {
@@ -70,7 +82,27 @@ async function fingerprint(code) {
 }
 
 function progressRow(row) {
-  return { id: row.id, version: row.version, state: JSON.parse(row.payload || '{}') };
+  return {
+    id: row.id,
+    role: row.role || 'member',
+    label: row.label || '',
+    version: row.version,
+    state: JSON.parse(row.payload || '{}'),
+  };
+}
+
+function inviteRow(row) {
+  return {
+    id: row.id,
+    code: prettyCode(row.code),
+    note: row.note || '',
+    maxUses: row.max_uses,
+    usedCount: row.used_count,
+    revoked: Boolean(row.revoked),
+    expiresAt: row.expires_at || null,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+  };
 }
 
 async function parseBody(request) {
@@ -101,7 +133,23 @@ async function parseBody(request) {
 }
 
 const findUser = (db, hash) =>
-  db.prepare('SELECT id, version, payload FROM profiles WHERE digest = ?').bind(hash).first();
+  db.prepare('SELECT id, role, label, version, payload FROM profiles WHERE digest = ?').bind(hash).first();
+
+async function requireAdmin(request, env, db) {
+  // Optional fallback via env.ADMIN_SECRET for CLI/automation
+  const adminSecret = request.headers.get('X-Admin-Secret');
+  if (env.ADMIN_SECRET && adminSecret && adminSecret === env.ADMIN_SECRET) {
+    return { id: 'admin-secret', role: 'admin', label: 'Admin' };
+  }
+  const secret = normalizeCode(request.headers.get('X-Sync-Code'));
+  if (!validSyncCode(secret)) return null;
+  const row = await db
+    .prepare('SELECT id, role, label FROM profiles WHERE digest = ?')
+    .bind(await fingerprint(secret))
+    .first();
+  if (!row || row.role !== 'admin') return null;
+  return row;
+}
 
 export default {
   async fetch(request, env) {
@@ -115,7 +163,7 @@ export default {
     }
 
     if (url.pathname === '/health' && request.method === 'GET') {
-      return json({ ok: true, service: 'co-review-sync' }, 200, corsOrigin);
+      return json({ ok: true, service: 'co-review-sync', inviteOnly: true }, 200, corsOrigin);
     }
 
     if (!url.pathname.startsWith('/api/')) {
@@ -147,26 +195,91 @@ export default {
     const db = env.DB;
 
     try {
-      // 1. One-click profile creation (no invite barrier, per user preference)
+      // Legacy open creation is now disabled in favor of invite-only onboarding
       if (action === 'create') {
-        const initialState = body.state !== undefined ? body.state : {};
-        if (!validState(initialState)) {
-          return err(400, '初始进度格式无效。', corsOrigin);
-        }
-        const secret = newCode();
-        const id = crypto.randomUUID();
-        const hash = await fingerprint(secret);
-        await db
-          .prepare('INSERT INTO profiles (id, digest, version, payload) VALUES (?, ?, 0, ?)')
-          .bind(id, hash, JSON.stringify(initialState))
-          .run();
-        return json({ id, code: prettyCode(secret), version: 0, state: initialState }, 201, corsOrigin);
+        return err(403, '本站已开启邀请制，请凭邀请码或邀请链接注册专属空间。', corsOrigin);
       }
 
-      // 2. Login on another device with 24-char personal sync code
+      // 1. Redeem an invite code to create a brand-new isolated user profile
+      if (action === 'redeem') {
+        const inviteCode = normalizeCode(body.inviteCode || body.invite);
+        if (!validInviteCode(inviteCode)) {
+          return err(400, '邀请码格式不正确（应为 12 位字母数字）。', corsOrigin);
+        }
+
+        const existing = await db
+          .prepare('SELECT id, note, max_uses, used_count, revoked, expires_at FROM invites WHERE code = ?')
+          .bind(inviteCode)
+          .first();
+        if (!existing) {
+          return err(404, '邀请码不存在，请检查是否抄错或向管理员索取新链接。', corsOrigin);
+        }
+        if (existing.revoked) {
+          return err(403, '该邀请码已被管理员吊销。', corsOrigin);
+        }
+        const now = Math.floor(Date.now() / 1000);
+        if (existing.expires_at && existing.expires_at <= now) {
+          return err(403, '该邀请码已过期，请联系管理员重新生成。', corsOrigin);
+        }
+        if (existing.used_count >= existing.max_uses) {
+          return err(403, '该邀请码使用次数已达上限。', corsOrigin);
+        }
+
+        // Atomically consume one slot
+        const claimed = await db
+          .prepare(
+            `UPDATE invites
+             SET used_count = used_count + 1
+             WHERE id = ?
+               AND revoked = 0
+               AND used_count < max_uses
+               AND (expires_at IS NULL OR expires_at > unixepoch())
+             RETURNING id, note`
+          )
+          .bind(existing.id)
+          .first();
+        if (!claimed) {
+          return err(409, '该邀请码刚刚已被用完或失效，请向管理员索取新邀请码。', corsOrigin);
+        }
+
+        const label = cleanText(body.label, 24) || cleanText(claimed.note, 24);
+        const secret = randomCode(24);
+        const id = crypto.randomUUID();
+        const hash = await fingerprint(secret);
+        try {
+          await db
+            .prepare(
+              'INSERT INTO profiles (id, digest, role, label, invite_id, version, payload) VALUES (?, ?, ?, ?, ?, 0, ?)'
+            )
+            .bind(id, hash, 'member', label, claimed.id, '{}')
+            .run();
+        } catch (insertErr) {
+          // Best-effort rollback of invite usage count
+          await db
+            .prepare('UPDATE invites SET used_count = MAX(0, used_count - 1) WHERE id = ?')
+            .bind(claimed.id)
+            .run();
+          throw insertErr;
+        }
+
+        return json(
+          {
+            id,
+            code: prettyCode(secret),
+            role: 'member',
+            label,
+            version: 0,
+            state: {},
+          },
+          201,
+          corsOrigin
+        );
+      }
+
+      // 2. Login on any device with 24-char personal sync code
       if (action === 'login') {
         const secret = normalizeCode(body.code);
-        if (!validCode(secret)) {
+        if (!validSyncCode(secret)) {
           return err(401, '同步码格式不正确（应为 24 位字母数字）。', corsOrigin);
         }
         const row = await findUser(db, await fingerprint(secret));
@@ -176,12 +289,126 @@ export default {
         return json({ ...progressRow(row), code: prettyCode(secret) }, 200, corsOrigin);
       }
 
-      // 3. Authenticated actions: pull / push
+      // 3. Admin invite & member management endpoints
+      if (action.startsWith('admin/')) {
+        const admin = await requireAdmin(request, env, db);
+        if (!admin) {
+          return err(403, '仅管理员可操作邀请管理。', corsOrigin);
+        }
+
+        if (action === 'admin/invites/list') {
+          const invRes = await db
+            .prepare(
+              'SELECT id, code, note, max_uses, used_count, revoked, expires_at, created_by, created_at FROM invites ORDER BY created_at DESC LIMIT 200'
+            )
+            .all();
+          const profRes = await db
+            .prepare(
+              'SELECT id, role, label, invite_id, version, created, updated FROM profiles ORDER BY updated DESC LIMIT 200'
+            )
+            .all();
+          return json(
+            {
+              invites: (invRes.results || []).map(inviteRow),
+              profiles: (profRes.results || []).map((p) => ({
+                id: p.id,
+                role: p.role || 'member',
+                label: p.label || '',
+                inviteId: p.invite_id || null,
+                version: p.version,
+                created: p.created,
+                updated: p.updated,
+              })),
+            },
+            200,
+            corsOrigin
+          );
+        }
+
+        if (action === 'admin/invites/create') {
+          const note = cleanText(body.note, 40);
+          const maxUses = body.maxUses === undefined ? 1 : Number(body.maxUses);
+          if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100) {
+            return err(400, '可用次数须为 1 ~ 100 之间的整数。', corsOrigin);
+          }
+          let expiresAt = null;
+          if (body.expiresInDays !== undefined && body.expiresInDays !== null && body.expiresInDays !== '') {
+            const days = Number(body.expiresInDays);
+            if (!Number.isFinite(days) || days <= 0 || days > 365) {
+              return err(400, '有效期须为 1 ~ 365 天。', corsOrigin);
+            }
+            expiresAt = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
+          }
+          const id = crypto.randomUUID();
+          const code = randomCode(12);
+          const createdAt = Math.floor(Date.now() / 1000);
+          await db
+            .prepare(
+              'INSERT INTO invites (id, code, note, max_uses, used_count, revoked, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?)'
+            )
+            .bind(id, code, note, maxUses, expiresAt, admin.id, createdAt)
+            .run();
+          return json(
+            {
+              invite: inviteRow({
+                id,
+                code,
+                note,
+                max_uses: maxUses,
+                used_count: 0,
+                revoked: 0,
+                expires_at: expiresAt,
+                created_by: admin.id,
+                created_at: createdAt,
+              }),
+            },
+            201,
+            corsOrigin
+          );
+        }
+
+        if (action === 'admin/invites/revoke') {
+          const id = typeof body.id === 'string' ? body.id.trim() : '';
+          if (!id) return err(400, '缺少邀请码 ID。', corsOrigin);
+          const updated = await db
+            .prepare('UPDATE invites SET revoked = 1 WHERE id = ? RETURNING id')
+            .bind(id)
+            .first();
+          if (!updated) return err(404, '未找到该邀请码。', corsOrigin);
+          return json({ ok: true, id }, 200, corsOrigin);
+        }
+
+        if (action === 'admin/profiles/delete') {
+          const id = typeof body.id === 'string' ? body.id.trim() : '';
+          if (!id) return err(400, '缺少成员档案 ID。', corsOrigin);
+          const target = await db.prepare('SELECT id, role FROM profiles WHERE id = ?').bind(id).first();
+          if (!target) return err(404, '未找到该成员档案。', corsOrigin);
+          if (target.role === 'admin' || target.id === admin.id) {
+            return err(403, '不能删除管理员档案。', corsOrigin);
+          }
+          await db.prepare('DELETE FROM profiles WHERE id = ?').bind(id).run();
+          return json({ ok: true, id }, 200, corsOrigin);
+        }
+
+        return err(404, '未知管理接口。', corsOrigin);
+      }
+
+      // 4. Authenticated user actions: pull / push / profile/label
       const secret = normalizeCode(request.headers.get('X-Sync-Code') || body.code);
-      if (!validCode(secret)) {
-        return err(401, '同步码无效或未登录，请重新绑定同步码。', corsOrigin);
+      if (!validSyncCode(secret)) {
+        return err(401, '同步码无效或未登录，请重新登录。', corsOrigin);
       }
       const hash = await fingerprint(secret);
+
+      if (action === 'profile/label') {
+        const label = cleanText(body.label, 24);
+        const saved = await db
+          .prepare('UPDATE profiles SET label = ?, updated = unixepoch() WHERE digest = ? RETURNING id, label')
+          .bind(label, hash)
+          .first();
+        if (!saved) return err(401, '云端档案不存在，请重新登录。', corsOrigin);
+        return json({ ok: true, label: saved.label }, 200, corsOrigin);
+      }
 
       if (action === 'push') {
         if (
@@ -211,7 +438,7 @@ export default {
         const knownVersion = Number.isSafeInteger(body.version) ? body.version : -1;
         const row = await db
           .prepare(
-            'SELECT id, version, CASE WHEN version = ? THEN NULL ELSE payload END AS payload FROM profiles WHERE digest = ?'
+            'SELECT id, role, label, version, CASE WHEN version = ? THEN NULL ELSE payload END AS payload FROM profiles WHERE digest = ?'
           )
           .bind(knownVersion, hash)
           .first();
@@ -219,7 +446,9 @@ export default {
         if (typeof body.id === 'string' && body.id && row.id !== body.id) {
           return err(403, '档案标识不匹配，请重新登录。', corsOrigin);
         }
-        if (row.payload === null) return json({ version: row.version }, 200, corsOrigin);
+        if (row.payload === null) {
+          return json({ id: row.id, role: row.role || 'member', label: row.label || '', version: row.version }, 200, corsOrigin);
+        }
         return json(progressRow(row), 200, corsOrigin);
       }
 

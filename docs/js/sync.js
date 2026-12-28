@@ -1,11 +1,12 @@
-// Multi-device Cloud Sync Engine (GitHub Pages frontend <-> Cloudflare Worker + D1)
-// Faithfully follows nihongo-2327: 24-char personal sync code (SHA-256 stored in D1),
-// optimistic locking + 409 Conflict field-level 3-Way Merge, 550ms debounce, 20s polling,
-// offline pending cache, and JSON backup import/export.
+// Multi-user Isolated Cloud Sync Engine (GitHub Pages frontend <-> Cloudflare Worker + D1)
+// - Invite-only onboarding via 12-char invite code / invite link
+// - Per-user localStorage isolation (co_review_2026_state_<id>) + D1 SHA-256 digest isolation
+// - Optimistic locking + 409 Conflict field-level 3-Way Merge, 550ms debounce, 20s polling
+// - Admin invite & member management APIs
 window.CO_SYNC = (function () {
-  // Default production Cloudflare Worker API (updated on deployment; auto-switches to local wrangler on localhost)
   const DEFAULT_PROD_API = 'https://co-review-sync.yimingdong16.workers.dev';
-  const STORAGE_KEY = 'co_review_2026_state';
+  const LEGACY_STORAGE_KEY = 'co_review_2026_state';
+  const STATE_PREFIX = 'co_review_2026_state_';
   const AUTH_KEY = 'co_review_2026_auth';
   const PENDING_PREFIX = 'co_review_2026_pending_';
   const ALLOWED_TOP = new Set(['theme', 'tasks', 'mastery', 'quiz', 'big', 'mock']);
@@ -17,6 +18,14 @@ window.CO_SYNC = (function () {
       return localStorage.getItem('co_review_dev_api') || 'http://127.0.0.1:8787';
     }
     return DEFAULT_PROD_API;
+  }
+
+  function buildInviteUrl(code) {
+    const u = new URL(location.href);
+    u.hash = '';
+    u.search = '';
+    u.searchParams.set('invite', code);
+    return u.toString();
   }
 
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -34,12 +43,11 @@ window.CO_SYNC = (function () {
     return true;
   }
 
-  // Exact nihongo-2327 3-Way Field-Level Merge with mock restart guard
+  // 3-Way Field-Level Merge with mock restart guard
   function merge(baseVal, localVal, remoteVal, path = '') {
     if (same(localVal, baseVal)) return remoteVal;
     if (same(remoteVal, baseVal) || same(localVal, remoteVal)) return localVal;
     if (isDict(localVal) && isDict(remoteVal)) {
-      // Restarting a timed mock paper must never resurrect answers from an earlier attempt
       if (/^mock\.[AB]$/.test(path) && localVal.end !== remoteVal.end) {
         if (baseVal && baseVal.end === localVal.end) return remoteVal;
         if (baseVal && baseVal.end === remoteVal.end) return localVal;
@@ -56,7 +64,7 @@ window.CO_SYNC = (function () {
     return localVal;
   }
 
-  let auth = null; // { id, code }
+  let auth = null; // { id, code, role, label }
   let state = blank();
   let base = blank();
   let version = 0;
@@ -66,39 +74,74 @@ window.CO_SYNC = (function () {
   let checkedAt = nowHm();
   let netError = '';
   let onRemoteChange = () => {};
+  let onAuthChange = () => {};
+
+  const stateKey = (id) => STATE_PREFIX + id;
+  const pendingKey = (id) => PENDING_PREFIX + id;
+
+  function saveAuth(nextAuth) {
+    auth = nextAuth;
+    try {
+      if (auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+      else localStorage.removeItem(AUTH_KEY);
+    } catch {}
+  }
 
   function loadLocal() {
+    state = blank();
+    base = blank();
+    version = 0;
     try {
       const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-      if (a && a.id && a.code) auth = a;
-    } catch {}
+      if (a && a.id && a.code) {
+        auth = { id: a.id, code: a.code, role: a.role || 'member', label: a.label || '' };
+      } else {
+        auth = null;
+      }
+    } catch {
+      auth = null;
+    }
+    if (!auth) return;
+
+    // One-time migration from legacy global key into this user's isolated namespace
     try {
-      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (!localStorage.getItem(stateKey(auth.id))) {
+        const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacy) {
+          const parsed = JSON.parse(legacy);
+          if (validState(parsed)) {
+            localStorage.setItem(stateKey(auth.id), JSON.stringify(full(parsed)));
+          }
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+        }
+      }
+    } catch {}
+
+    try {
+      const s = JSON.parse(localStorage.getItem(stateKey(auth.id)) || 'null');
       if (validState(s)) state = full(clone(s));
     } catch {}
-    if (auth) {
-      try {
-        const pend = JSON.parse(localStorage.getItem(PENDING_PREFIX + auth.id) || 'null');
-        if (pend && validState(pend.base) && validState(pend.state)) {
-          base = full(clone(pend.base));
-          state = full(clone(pend.state));
-          version = Number.isInteger(pend.version) ? pend.version : 0;
-          return;
-        }
-      } catch {}
-    }
+
+    try {
+      const pend = JSON.parse(localStorage.getItem(pendingKey(auth.id)) || 'null');
+      if (pend && validState(pend.base) && validState(pend.state)) {
+        base = full(clone(pend.base));
+        state = full(clone(pend.state));
+        version = Number.isInteger(pend.version) ? pend.version : 0;
+        return;
+      }
+    } catch {}
     base = clone(state);
   }
 
   function persistLocal() {
+    if (!auth) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (auth) {
-        if (dirty()) {
-          localStorage.setItem(PENDING_PREFIX + auth.id, JSON.stringify({ base, state, version }));
-        } else {
-          localStorage.removeItem(PENDING_PREFIX + auth.id);
-        }
+      localStorage.setItem(stateKey(auth.id), JSON.stringify(state));
+      if (dirty()) {
+        localStorage.setItem(pendingKey(auth.id), JSON.stringify({ base, state, version }));
+      } else {
+        localStorage.removeItem(pendingKey(auth.id));
       }
     } catch {}
   }
@@ -113,10 +156,12 @@ window.CO_SYNC = (function () {
     if (!btn || !lbl) return;
     if (!auth) {
       btn.dataset.state = 'local';
-      lbl.textContent = '云同步';
-      if (dlgStatus) dlgStatus.textContent = '当前仅保存在本机浏览器（点击下方一键开启跨端云同步）';
+      lbl.textContent = '未登录';
+      if (dlgStatus) dlgStatus.textContent = '尚未登录专属空间';
       return;
     }
+    const who = auth.label ? `${auth.label}` : `档案 ${auth.id.slice(0, 4).toUpperCase()}`;
+    const roleTag = auth.role === 'admin' ? ' · 管理员' : '';
     if (netError) {
       btn.dataset.state = 'bad';
       lbl.textContent = dirty() ? '待同步' : '离线';
@@ -124,11 +169,11 @@ window.CO_SYNC = (function () {
     } else if (dirty()) {
       btn.dataset.state = 'syncing';
       lbl.textContent = '保存中';
-      if (dlgStatus) dlgStatus.textContent = '正在将本次改动同步到 Cloudflare D1…';
+      if (dlgStatus) dlgStatus.textContent = `${who}${roleTag} · 正在同步到 Cloudflare D1…`;
     } else {
       btn.dataset.state = 'ok';
-      lbl.textContent = '已同步';
-      if (dlgStatus) dlgStatus.textContent = `已与云端同步（v${version} · ${checkedAt}）`;
+      lbl.textContent = auth.label ? auth.label.slice(0, 6) : '已同步';
+      if (dlgStatus) dlgStatus.textContent = `${who}${roleTag} · 已与云端隔离同步（v${version} · ${checkedAt}）`;
     }
   }
 
@@ -153,7 +198,9 @@ window.CO_SYNC = (function () {
         return { ...data, conflict: true };
       }
       if (!res.ok) {
-        throw new Error(data.error || `云端同步失败 (${res.status})`);
+        const err = new Error(data.error || `云端请求失败 (${res.status})`);
+        err.status = res.status;
+        throw err;
       }
       return data;
     } finally {
@@ -178,6 +225,14 @@ window.CO_SYNC = (function () {
         send ? { id: auth.id, version, state: snapshot } : { id: auth.id, version },
         keepalive
       );
+      // Keep role / label fresh from server
+      if (reply.role && (reply.role !== auth.role || (reply.label !== undefined && reply.label !== auth.label))) {
+        saveAuth({
+          ...auth,
+          role: reply.role,
+          label: reply.label !== undefined ? reply.label : auth.label,
+        });
+      }
       if (reply.state) {
         if (!validState(reply.state)) throw new Error('云端数据格式异常，请先导出本地备份。');
         const old = clone(state);
@@ -198,6 +253,19 @@ window.CO_SYNC = (function () {
       if (dirty()) scheduleSync(reply.conflict ? 120 : 400);
       return true;
     } catch (e) {
+      if (e.status === 401) {
+        const msg = e.message || '登录状态已失效，请重新输入同步码。';
+        clearTimeout(timer);
+        if (auth) localStorage.removeItem(pendingKey(auth.id));
+        saveAuth(null);
+        state = blank();
+        base = blank();
+        version = 0;
+        netError = '';
+        updateCloudUI();
+        onAuthChange(null, msg);
+        return false;
+      }
       netError =
         e.name === 'AbortError' || e instanceof TypeError
           ? dirty()
@@ -234,52 +302,110 @@ window.CO_SYNC = (function () {
     }
   }
 
-  async function createProfile() {
-    const res = await api('create', { state: clone(state) });
-    auth = { id: res.id, code: res.code };
-    localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
-    version = res.version || 0;
+  async function redeemInvite(inviteCode, label = '') {
+    const res = await api('redeem', { inviteCode, label });
+    const nextAuth = {
+      id: res.id,
+      code: res.code,
+      role: res.role || 'member',
+      label: res.label || '',
+    };
+    saveAuth(nextAuth);
+    state = full(res.state || {});
     base = clone(state);
+    version = res.version || 0;
     checkedAt = nowHm();
     netError = '';
     persistLocal();
     updateCloudUI();
-    return auth;
+    onAuthChange(nextAuth);
+    return nextAuth;
   }
 
   async function loginWithCode(rawCode) {
     const res = await api('login', { code: rawCode });
-    auth = { id: res.id, code: res.code };
-    localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+    const nextAuth = {
+      id: res.id,
+      code: res.code,
+      role: res.role || 'member',
+      label: res.label || '',
+    };
+    saveAuth(nextAuth);
     const remote = full(res.state);
-    // Merge any unsynced local work done before login into the remote profile!
-    const old = clone(state);
-    const localHasWork = !same(old, blank());
+    // Strict per-user isolation: ONLY merge pending cache belonging to THIS exact user id
+    let nextState = clone(remote);
+    try {
+      const pend = JSON.parse(localStorage.getItem(pendingKey(nextAuth.id)) || 'null');
+      if (pend && validState(pend.base) && validState(pend.state)) {
+        nextState = full(clone(merge(full(pend.base), full(pend.state), remote)));
+      }
+    } catch {}
     base = clone(remote);
+    state = nextState;
     version = res.version || 0;
-    state = localHasWork ? full(clone(merge(blank(), old, remote))) : clone(remote);
     checkedAt = nowHm();
     netError = '';
     persistLocal();
     updateCloudUI();
     if (dirty()) await flush();
-    onRemoteChange(old, state);
-    return auth;
+    onAuthChange(nextAuth);
+    return nextAuth;
   }
 
   async function disconnect() {
+    clearTimeout(timer);
     if (auth && dirty()) await flush();
-    if (auth) localStorage.removeItem(PENDING_PREFIX + auth.id);
-    auth = null;
-    localStorage.removeItem(AUTH_KEY);
+    if (auth) localStorage.removeItem(pendingKey(auth.id));
+    saveAuth(null);
+    state = blank();
+    base = blank();
+    version = 0;
     netError = '';
     updateCloudUI();
+    onAuthChange(null);
+  }
+
+  async function updateLabel(label) {
+    if (!auth) throw new Error('未登录。');
+    const res = await api('profile/label', { label });
+    saveAuth({ ...auth, label: res.label || '' });
+    updateCloudUI();
+    return auth;
+  }
+
+  async function listInvites() {
+    return api('admin/invites/list', {});
+  }
+
+  async function createInvite({ note = '', maxUses = 1, expiresInDays = null } = {}) {
+    return api('admin/invites/create', { note, maxUses, expiresInDays });
+  }
+
+  async function revokeInvite(id) {
+    return api('admin/invites/revoke', { id });
+  }
+
+  async function deleteProfile(id) {
+    return api('admin/profiles/delete', { id });
   }
 
   function exportBackup() {
-    const blob = new Blob([JSON.stringify({ app: 'co-final-review', exportedAt: new Date().toISOString(), state }, null, 2)], {
-      type: 'application/json',
-    });
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          {
+            app: 'co-final-review',
+            profileId: auth ? auth.id : null,
+            label: auth ? auth.label : '',
+            exportedAt: new Date().toISOString(),
+            state,
+          },
+          null,
+          2
+        ),
+      ],
+      { type: 'application/json' }
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -298,12 +424,12 @@ window.CO_SYNC = (function () {
     onRemoteChange(old, state);
   }
 
-  function init(callback) {
-    onRemoteChange = callback || (() => {});
+  function init(remoteCb, authCb) {
+    onRemoteChange = remoteCb || (() => {});
+    onAuthChange = authCb || (() => {});
     loadLocal();
     updateCloudUI();
     if (auth) {
-      // Pull latest state from cloud immediately
       setTimeout(() => syncNow(false), 150);
     }
     window.addEventListener('online', () => syncNow(false));
@@ -331,14 +457,21 @@ window.CO_SYNC = (function () {
     init,
     getState: () => state,
     getAuth: () => auth,
+    isAdmin: () => Boolean(auth && auth.role === 'admin'),
     getVersion: () => version,
     getApiBase,
+    buildInviteUrl,
     touch,
     flush,
     syncNow,
-    createProfile,
+    redeemInvite,
     loginWithCode,
     disconnect,
+    updateLabel,
+    listInvites,
+    createInvite,
+    revokeInvite,
+    deleteProfile,
     exportBackup,
     importBackup,
     updateCloudUI,
