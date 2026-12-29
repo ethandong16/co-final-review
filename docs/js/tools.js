@@ -1,6 +1,6 @@
 // 6-in-1 Interactive Computer Organization Step-by-Step Workbench
-// Tabs: code (原反补移 + IEEE754), mul (原码一位乘), fp (补码浮点加减),
-//       mem (CPU-主存 74LS138 + SVG), cache (Cache地址划分), isa (扩展操作码 + 相对寻址)
+// Tabs: mul (原码一位乘), fp (补码浮点加减), mem (CPU-主存 74LS138 + SVG),
+//       cache (Cache地址划分), code (原反补移 + IEEE754), isa (扩展操作码 + 相对寻址)
 window.CO_TOOLS = (function () {
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,8 +24,8 @@ window.CO_TOOLS = (function () {
   // ==================== 1. 编码 & IEEE 754 ====================
   function renderCodeTab(container) {
     container.innerHTML = `
-      <div class="card">
-        <h2>① 原码 / 反码 / 补码 / 移码 实时剖析器</h2>
+      <section class="tool-section">
+        <h2>原码 / 反码 / 补码 / 移码 实时剖析器</h2>
         <div class="form-grid">
           <div class="field">
             <label>字长（含 1 位符号位）</label>
@@ -48,18 +48,18 @@ window.CO_TOOLS = (function () {
           </div>
         </div>
         <div class="btn-row" style="margin-bottom:12px">
-          <button class="btn sm" data-tc-preset="dec,-25,8">例：-25</button>
-          <button class="btn sm" data-tc-preset="hex,9B,8">例：补码 9BH</button>
-          <button class="btn sm" data-tc-preset="bin,11111111,8">边界：11111111</button>
-          <button class="btn sm" data-tc-preset="bin,10000000,8">边界：10000000</button>
-          <button class="btn sm" data-tc-preset="bin,00000000,8">边界：00000000</button>
-          <button class="btn sm" data-tc-preset="hex,8FA0,16">16位：8FA0H</button>
+          <button type="button" class="btn sm" data-tc-preset="dec,-25,8">例：-25</button>
+          <button type="button" class="btn sm" data-tc-preset="hex,9B,8">例：补码 9BH</button>
+          <button type="button" class="btn sm" data-tc-preset="bin,11111111,8">边界：11111111</button>
+          <button type="button" class="btn sm" data-tc-preset="bin,10000000,8">边界：10000000</button>
+          <button type="button" class="btn sm" data-tc-preset="bin,00000000,8">边界：00000000</button>
+          <button type="button" class="btn sm" data-tc-preset="hex,8FA0,16">16位：8FA0H</button>
         </div>
         <div id="tcOut"></div>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2>② IEEE 754 单精度浮点数（32 位：1 + 8 + 23）分解器</h2>
+      <section class="tool-section">
+        <h2>IEEE 754 单精度浮点数（32 位：1 + 8 + 23）分解器</h2>
         <div class="form-grid">
           <div class="field">
             <label>十进制浮点数（如 -12.75、0.15625）</label>
@@ -71,7 +71,7 @@ window.CO_TOOLS = (function () {
           </div>
         </div>
         <div id="f32Out"></div>
-      </div>
+      </section>
     `;
 
     const calcInt = () => {
@@ -105,10 +105,10 @@ window.CO_TOOLS = (function () {
             <thead><tr><th>当它被解释为</th><th>对应十进制真值</th><th>十六进制</th><th>关键说明</th></tr></thead>
             <tbody>
               <tr><td><strong>无符号数</strong></td><td class="mono">${u}</td><td class="mono">${u.toString(16).toUpperCase().padStart(bits / 4, '0')}H</td><td>无符号位，全部按正权累加</td></tr>
-              <tr><td><strong>原码</strong></td><td class="mono">${origVal}</td><td class="mono">—</td><td>${origVal === '-0' ? '⚠️ 原码 -0（0 有两种表示）' : '最高位定正负，其余直接读绝对值'}</td></tr>
-              <tr><td><strong>反码</strong></td><td class="mono">${onesVal}</td><td class="mono">—</td><td>${onesVal === '-0' ? '⚠️ 反码全 1 就是 -0！极易误当成 -1' : '负数按位取反得绝对值'}</td></tr>
+              <tr><td><strong>原码</strong></td><td class="mono">${origVal}</td><td class="mono">—</td><td>${origVal === '-0' ? '注意：原码 -0（0 有两种表示）' : '最高位定正负，其余直接读绝对值'}</td></tr>
+              <tr><td><strong>反码</strong></td><td class="mono">${onesVal}</td><td class="mono">—</td><td>${onesVal === '-0' ? '注意：反码全 1 就是 -0，极易误当成 -1' : '负数按位取反得绝对值'}</td></tr>
               <tr><td><strong>补码</strong></td><td class="mono"><strong>${twosVal}</strong></td><td class="mono">${u.toString(16).toUpperCase().padStart(bits / 4, '0')}H</td><td>负权法：${s ? `-${1 << (bits - 1)} + ${mag} = ${twosVal}` : `+${mag}`}；算术右移 1 位 → <code>${arithR}</code>，逻辑右移 → <code>${logicR}</code></td></tr>
-              <tr><td><strong>移码（偏置 ${bias}）</strong></td><td class="mono"><strong>${excessVal}</strong></td><td class="mono">—</td><td>真值 = 无符号值 − ${bias} = ${u} − ${bias} = ${excessVal}${excessVal === minV ? '（求 [-X]移 会溢出！）' : ''}</td></tr>
+              <tr><td><strong>移码（偏置 ${bias}）</strong></td><td class="mono"><strong>${excessVal}</strong></td><td class="mono">—</td><td>真值 = 无符号值 − ${bias} = ${u} − ${bias} = ${excessVal}${excessVal === minV ? '（求 [-X]移 会溢出）' : ''}</td></tr>
             </tbody>
           </table></div>`;
         return;
@@ -203,7 +203,7 @@ window.CO_TOOLS = (function () {
         <div class="cache-bar">
           <div class="cache-seg tag" style="flex:1">符号 S (1位)<br><span class="mono">${s} (${s === '0' ? '+' : '-'})</span></div>
           <div class="cache-seg idx" style="flex:3">阶码 E (8位，偏置127)<br><span class="mono">${eBits} = ${eInt} → 真实指数 ${eInt === 255 ? '特殊值' : trueExp}</span></div>
-          <div class="cache-seg off" style="flex:6">尾数 M (23位，隐含前导 1.)<br><span class="mono">${mBits}</span></div>
+          <div class="cache-seg off" style="flex:5">尾数 M (23位，隐含 1.)<br><span class="mono" style="word-break:break-all">${mBits}</span></div>
         </div>
         <div class="why-box"><strong class="label">公式还原：</strong>${
         eInt === 0 && parseInt(mBits, 2) === 0
@@ -236,8 +236,8 @@ window.CO_TOOLS = (function () {
     const defX = (preset && preset.x) || '-0.1110';
     const defY = (preset && preset.y) || '0.1101';
     container.innerHTML = `
-      <div class="card">
-        <h2>原码一位乘法 · 逐拍步进演算器（老师点名必考！）</h2>
+      <section class="tool-section">
+        <h2>原码一位乘法 · 逐拍步进演算器</h2>
         <div class="form-grid">
           <div class="field">
             <label>被乘数 x（二进制纯小数，如 -0.1110）</label>
@@ -249,17 +249,15 @@ window.CO_TOOLS = (function () {
           </div>
         </div>
         <div class="btn-row" style="margin-bottom:12px">
-          <button class="btn sm primary" data-mul-p="-0.1110,0.1101">例 6.21（PPT p.17）</button>
-          <button class="btn sm" data-mul-p="0.11011,-0.10110">作业 2 Q3（5位）</button>
-          <button class="btn sm" data-mul-p="-0.1011,-0.1101">变式（负负得正）</button>
-          <span style="margin-left:auto" class="btn-row">
-            <button class="btn sm" id="mulStepBtn">下一拍 ▶</button>
-            <button class="btn sm" id="mulAllBtn">全部展开</button>
-            <button class="btn sm ghost" id="mulResetBtn">重置步进</button>
-          </span>
+          <button type="button" class="btn sm primary" data-mul-p="-0.1110,0.1101">例 6.21</button>
+          <button type="button" class="btn sm" data-mul-p="0.11011,-0.10110">作业 2 Q3</button>
+          <button type="button" class="btn sm" data-mul-p="-0.1011,-0.1101">负负变式</button>
+          <button type="button" class="btn sm" id="mulStepBtn">下一拍</button>
+          <button type="button" class="btn sm" id="mulAllBtn">全部展开</button>
+          <button type="button" class="btn sm ghost" id="mulResetBtn">重置步进</button>
         </div>
         <div id="mulOut"></div>
-      </div>
+      </section>
     `;
 
     let shownSteps = 999;
@@ -295,12 +293,12 @@ window.CO_TOOLS = (function () {
         const Ynext = (bitOut << (n - 1)) | (Y >> 1);
         steps.push({
           step: i,
-          pBefore: `${(P >> n)}.${(P & ((1 << n) - 1)).toString(2).padStart(n, '0')}`,
+          pBefore: `${P >> n}.${(P & ((1 << n) - 1)).toString(2).padStart(n, '0')}`,
           yBefore: Y.toString(2).padStart(n, '0'),
           lsb,
           addStr: lsb ? `+ 0.${xBits} (+x*)` : `+ 0.${'0'.repeat(n)} (+0)`,
-          pSum: `${(Psum >> n)}.${(Psum & ((1 << n) - 1)).toString(2).padStart(n, '0')}`,
-          pAfter: `${(Pnext >> n)}.${(Pnext & ((1 << n) - 1)).toString(2).padStart(n, '0')}`,
+          pSum: `${Psum >> n}.${(Psum & ((1 << n) - 1)).toString(2).padStart(n, '0')}`,
+          pAfter: `${Pnext >> n}.${(Pnext & ((1 << n) - 1)).toString(2).padStart(n, '0')}`,
           yAfter: Ynext.toString(2).padStart(n, '0'),
           bitOut,
         });
@@ -318,13 +316,13 @@ window.CO_TOOLS = (function () {
           $x_0 = ${px.sign},\\; y_0 = ${py.sign} \\Rightarrow$ 乘积符号位 $P_f = x_0 \\oplus y_0 = \\mathbf{${pf}}$（${pf ? '负' : '正'}）；
           取绝对值 $x^* = 0.${xBits},\\; y^* = 0.${yBits}$，共循环 <strong>${n} 拍</strong>，每拍执行<strong>逻辑右移 1 位</strong>。
         </div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>拍次</th><th>乘数末位</th><th>加法操作</th><th>加后部分积</th><th>逻辑右移后 · 部分积</th><th>逻辑右移后 · 乘数寄存器</th></tr></thead>
+        <div class="table-wrap"><table class="calc-table">
+          <thead><tr><th>拍次</th><th>末位</th><th>加法操作</th><th>加后部分积</th><th>右移后部分积</th><th>右移后乘数</th></tr></thead>
           <tbody>
             <tr>
               <td>初态 $z_0$</td><td>—</td><td>清零部分积</td><td class="mono">0.${'0'.repeat(n)}</td>
               <td class="mono">0.${'0'.repeat(n)}</td>
-              <td class="mono">${yBits.slice(0, -1)}<strong style="color:var(--amber);text-decoration:underline">${yBits.slice(-1)}</strong></td>
+              <td class="mono">${yBits.slice(0, -1)}<strong class="txt-warn" style="text-decoration:underline">${yBits.slice(-1)}</strong></td>
             </tr>
             ${steps
               .map((s) => {
@@ -334,13 +332,13 @@ window.CO_TOOLS = (function () {
                 const yRest = s.yAfter.slice(s.step);
                 return `<tr class="${hidden ? 'step-row-hidden' : active ? 'step-row-active' : ''}">
                   <td><strong>第 ${s.step} 拍</strong></td>
-                  <td class="mono" style="color:${s.lsb ? 'var(--amber)' : 'var(--text-muted)'}"><strong>${s.lsb}</strong></td>
+                  <td class="mono ${s.lsb ? 'txt-warn' : 'txt-muted'}"><strong>${s.lsb}</strong></td>
                   <td class="mono">${s.addStr}</td>
                   <td class="mono">${s.pSum}</td>
-                  <td class="mono"><strong>${s.pAfter}</strong>（挤出 <code>${s.bitOut}</code>）</td>
-                  <td class="mono"><span style="color:var(--green)">${yHi}</span>${
+                  <td class="mono"><strong>${s.pAfter}</strong>（出 <code>${s.bitOut}</code>）</td>
+                  <td class="mono"><span class="txt-accent">${yHi}</span>${
                   yRest.length > 0
-                    ? yRest.slice(0, -1) + `<strong style="color:var(--amber);text-decoration:underline">${yRest.slice(-1)}</strong>`
+                    ? yRest.slice(0, -1) + `<strong class="txt-warn" style="text-decoration:underline">${yRest.slice(-1)}</strong>`
                     : ''
                 }</td>
                 </tr>`;
@@ -350,13 +348,13 @@ window.CO_TOOLS = (function () {
         </table></div>
         ${
           vis >= n
-            ? `<div class="card" style="background:var(--green-soft);border-color:var(--green-border);margin-top:12px">
-                <strong>最终结果：</strong>
+            ? `<div class="why-box">
+                <strong class="label">最终结果：</strong>
                 $x^* \\cdot y^* = 0.${magStr}$ → 拼上符号位 $P_f=${pf}$ 得
                 $[x \\cdot y]_原 = \\mathbf{${pf}.${magStr}}$，真值 $= \\mathbf{${pf ? '-' : '+'}0.${magStr}}$。
-                <br><small>交叉验算：$${xInt} \\times ${yInt} = ${xInt * yInt} = (${decCheck})_2$（${magStr === decCheck ? '✓ 完全一致' : '错误'}）</small>
+                <br><small>交叉验算：$${xInt} \\times ${yInt} = ${xInt * yInt} = (${decCheck})_2$（${magStr === decCheck ? '✓ 一致' : '有误'}）</small>
               </div>`
-            : `<div class="why-box">当前展示到第 ${vis}/${n} 拍，点击「下一拍 ▶」继续核对你的草稿纸。</div>`
+            : `<div class="why-box">当前展示到第 ${vis}/${n} 拍，点击「下一拍」继续核对草稿纸。</div>`
         }
       `;
       if (window.CO_APP) window.CO_APP.renderMath(out);
@@ -399,8 +397,8 @@ window.CO_TOOLS = (function () {
     const defEy = preset && preset.ey !== undefined ? preset.ey : 3;
     const defMy = (preset && preset.my) || '-0.1010';
     container.innerHTML = `
-      <div class="card">
-        <h2>补码浮点数加减 · 双符号位全流程演算器（老师点名必考！）</h2>
+      <section class="tool-section">
+        <h2>补码浮点数加减 · 双符号位全流程演算器</h2>
         <div class="form-grid">
           <div class="field"><label>x 的阶码（十进制，如 1 或 -3）</label><input id="fpEx" type="number" min="-7" max="7" value="${defEx}" /></div>
           <div class="field"><label>x 的尾数（二进制纯小数）</label><input id="fpMx" value="${esc(defMx)}" /></div>
@@ -415,13 +413,13 @@ window.CO_TOOLS = (function () {
           </div>
         </div>
         <div class="btn-row" style="margin-bottom:12px">
-          <button class="btn sm primary" data-fp-p="1,0.1101,3,-0.1010,add">复习 PPT p.19 原例</button>
-          <button class="btn sm" data-fp-p="-3,0.101100,-2,-0.011100,add">作业 2 Q1 [x+y]补</button>
-          <button class="btn sm" data-fp-p="-3,0.101100,-2,-0.011100,sub">作业 2 Q1 [x-y]补</button>
-          <button class="btn sm" data-fp-p="2,0.1101,1,0.1010,add">右规变式（尾数溢出）</button>
+          <button type="button" class="btn sm primary" data-fp-p="1,0.1101,3,-0.1010,add">PPT p.19 原例</button>
+          <button type="button" class="btn sm" data-fp-p="-3,0.101100,-2,-0.011100,add">作业 2 [x+y]补</button>
+          <button type="button" class="btn sm" data-fp-p="-3,0.101100,-2,-0.011100,sub">作业 2 [x-y]补</button>
+          <button type="button" class="btn sm" data-fp-p="2,0.1101,1,0.1010,add">右规变式</button>
         </div>
         <div id="fpOut"></div>
-      </div>
+      </section>
     `;
 
     function parseBinSignedFrac(str) {
@@ -465,15 +463,14 @@ window.CO_TOOLS = (function () {
 
       if (dj < 0) {
         const k = -dj;
-        // Arithmetic right shift (truncating toward -infinity as in 2's complement shift, or match standard shift)
         alignedX = mxInt >> k;
         commonE = ey;
-        alignNote = `$\\Delta j = ${dj} < 0$（$j_x < j_y$）→ 小阶向大阶看齐：$x$ 尾数<strong>算术右移 ${k} 位</strong>得 <code>${fmtMant(alignedX, mBits)}</code>，公共阶码升为 <code>${fmtExp(commonE, eBits)}</code>（$${commonE}$）。`;
+        alignNote = `$\\Delta j = ${dj} &lt; 0$（$j_x &lt; j_y$）→ 小阶向大阶看齐：$x$ 尾数<strong>算术右移 ${k} 位</strong>得 <code>${fmtMant(alignedX, mBits)}</code>，公共阶码升为 <code>${fmtExp(commonE, eBits)}</code>（$${commonE}$）。`;
       } else if (dj > 0) {
         const k = dj;
         alignedY = myInt >> k;
         commonE = ex;
-        alignNote = `$\\Delta j = +${dj} > 0$（$j_y < j_x$）→ 小阶向大阶看齐：$y$ 尾数<strong>算术右移 ${k} 位</strong>得 <code>${fmtMant(alignedY, mBits)}</code>，公共阶码升为 <code>${fmtExp(commonE, eBits)}</code>（$${commonE}$）。`;
+        alignNote = `$\\Delta j = +${dj} &gt; 0$（$j_y &lt; j_x$）→ 小阶向大阶看齐：$y$ 尾数<strong>算术右移 ${k} 位</strong>得 <code>${fmtMant(alignedY, mBits)}</code>，公共阶码升为 <code>${fmtExp(commonE, eBits)}</code>（$${commonE}$）。`;
       }
 
       const effY = op === 'add' ? alignedY : -alignedY;
@@ -489,7 +486,6 @@ window.CO_TOOLS = (function () {
       if (sumM === 0) {
         normSteps.push('尾数为 0，直接置为机器零。');
       } else if (s1 !== s2) {
-        // Right normalize once (mantissa overflow: 01 or 10)
         const nextM = curM >> 1;
         curE += 1;
         normSteps.push(
@@ -506,17 +502,17 @@ window.CO_TOOLS = (function () {
           curE -= 1;
           normSteps.push(
             `符号位 <code>${b.slice(0, 2)}</code> 与第一数值位 <code>${b[2]}</code> 相同${
-              isNegHalf ? '（⚠️ 命中特例 $[-1/2]_补$，不是规格化数！）' : ''
+              isNegHalf ? '（命中特例 $[-1/2]_补$，不是规格化数）' : ''
             } → <strong>左规第 ${safety} 次</strong>：尾数左移 1 位得 <code>${fmtMant(curM, mBits)}</code>，阶码减 1 得 <code>${fmtExp(curE, eBits)}</code>（$${curE}$）。`
           );
         }
         if (normSteps.length === 0) {
-          normSteps.push(`双符号位 <code>${s1}${s2}</code> 与第一数值位 <code>${f1}</code> 不同，<strong>已是规格化数</strong>，无需左/右规！`);
+          normSteps.push(`双符号位 <code>${s1}${s2}</code> 与第一数值位 <code>${f1}</code> 不同，<strong>已是规格化数</strong>，无需左/右规。`);
         }
       }
 
       const eLim = 1 << eBits;
-      const expOverflow = curE >= eLim ? '上溢（阶码 > 最大可表示正阶）' : curE < -eLim ? '下溢（按机器零处理）' : '无溢出';
+      const expOverflow = curE >= eLim ? '上溢（阶码 &gt; 最大可表示正阶）' : curE < -eLim ? '下溢（按机器零处理）' : '无溢出';
       const finalBinE = fmtExp(curE, eBits);
       const finalBinM = fmtMant(curM, mBits);
       const trueFracSign = curM < 0 ? '-' : '+';
@@ -528,29 +524,29 @@ window.CO_TOOLS = (function () {
 
       out.innerHTML = `
         <div class="table-wrap"><table>
-          <thead><tr><th style="width:155px">步骤</th><th>双符号位补码过程与结论</th></tr></thead>
+          <thead><tr><th style="width:120px">步骤</th><th>双符号位补码过程与结论</th></tr></thead>
           <tbody>
-            <tr><td><strong>① 双符号位补码</strong></td><td>
+            <tr><td><strong>1. 双符号补码</strong></td><td>
               $[x]_补 = \\text{${fmtExp(ex, eBits)}; } \\text{${fmtMant(mxInt, mBits)}}$<br>
               $[y]_补 = \\text{${fmtExp(ey, eBits)}; } \\text{${fmtMant(myInt, mBits)}}$${
         op === 'sub' ? `<br>$[-S_y]_补 = \\text{${fmtMant(-myInt, mBits)}}$（连同双符号位取反+1）` : ''
       }
             </td></tr>
-            <tr><td><strong>② 求阶差 &amp; 对阶</strong></td><td>
+            <tr><td><strong>2. 阶差与对阶</strong></td><td>
               $[\\Delta j]_补 = [j_x]_补 + [-j_y]_补 = \\text{${fmtExp(ex, eBits)}} + \\text{${fmtExp(-ey, eBits)}} = \\text{${fmtExp(dj, eBits)}}$（$${dj}$）<br>
               ${alignNote}
             </td></tr>
-            <tr><td><strong>③ 尾数${op === 'add' ? '求和' : '求差'}</strong></td><td class="mono">
+            <tr><td><strong>3. 尾数${op === 'add' ? '求和' : '求差'}</strong></td><td class="mono">
               &nbsp;&nbsp;${fmtMant(alignedX, mBits)}<br>
               + ${fmtMant(effY, mBits)}<br>
               ──────────<br>
               = <strong>${fmtMant(sumM, mBits)}</strong>（公共阶码 ${fmtExp(commonE, eBits)}）
             </td></tr>
-            <tr><td><strong>④ 规格化</strong></td><td>${normSteps.join('<br>')}</td></tr>
-            <tr><td><strong>⑤ 阶码检查 &amp; 真值</strong></td><td>
+            <tr><td><strong>4. 规格化</strong></td><td>${normSteps.join('<br>')}</td></tr>
+            <tr><td><strong>5. 溢出与真值</strong></td><td>
               阶码溢出判断：<strong>${expOverflow}</strong><br>
               结果补码：<code>[${op === 'add' ? 'x+y' : 'x-y'}]补 = ${finalBinE}; ${finalBinM}</code><br>
-              结果真值：$(${trueFracSign}${trueMantBin}) \\times 2^{${trueExpBin}}$（十进制 = <strong>${gotDec}</strong>；精确参考值 ${exactDec}${
+              结果真值：$(${trueFracSign}${trueMantBin}) \\times 2^{${trueExpBin}}$（十进制 = <strong>${gotDec}</strong>；精确参考 ${exactDec}${
         Math.abs(gotDec - exactDec) > 1e-9 ? '，微小差异来自对阶右移截断' : ' ✓ 零误差'
       }）
             </td></tr>
@@ -616,13 +612,11 @@ window.CO_TOOLS = (function () {
           <line x1="134" y1="90" x2="196" y2="90" class="svg-line"/>
           <line x1="134" y1="114" x2="196" y2="114" class="svg-line" stroke-width="2.4"/>
 
-          <!-- Gate for Y5# + A10 -->
           <rect x="360" y="94" width="52" height="36" rx="6" class="svg-box"/>
           <text x="386" y="117" text-anchor="middle" class="svg-txt-sm">≥1(或)</text>
           <line x1="308" y1="104" x2="360" y2="104" class="svg-arrow"/>
           <polyline points="134,140 340,140 340,122 360,122" class="svg-line"/>
 
-          <!-- ROM & RAM chips -->
           <rect x="235" y="182" width="112" height="58" rx="8" class="svg-box"/>
           <text x="291" y="206" text-anchor="middle" class="svg-txt-bold">2K×8 ROM</text>
           <text x="291" y="224" text-anchor="middle" class="svg-note">6000H~67FFH</text>
@@ -635,22 +629,19 @@ window.CO_TOOLS = (function () {
           <text x="606" y="206" text-anchor="middle" class="svg-txt-bold">1K×4 RAM (低4位)</text>
           <text x="606" y="224" text-anchor="middle" class="svg-note">D3~D0 · 6800~6BFF</text>
 
-          <!-- CS connections -->
           <polyline points="308,68 326,68 326,182" class="svg-arrow-blue"/>
           <polyline points="412,112 528,112 528,162 452,162 452,182" class="svg-arrow"/>
           <polyline points="528,162 606,162 606,182" class="svg-arrow"/>
 
-          <!-- Address bus -->
           <line x1="134" y1="164" x2="640" y2="164" class="svg-dash"/>
           <line x1="265" y1="140" x2="265" y2="182" class="svg-line"/>
           <line x1="275" y1="164" x2="275" y2="182" class="svg-line"/>
           <line x1="422" y1="164" x2="422" y2="182" class="svg-line"/>
           <line x1="576" y1="164" x2="576" y2="182" class="svg-line"/>
 
-          <!-- WR# only to RAM -->
           <polyline points="134,270 606,270 606,240" class="svg-arrow"/>
           <line x1="452" y1="270" x2="452" y2="240" class="svg-arrow"/>
-          <text x="291" y="264" text-anchor="middle" class="svg-txt-hot">WR# 绝不接 ROM！</text>
+          <text x="291" y="264" text-anchor="middle" class="svg-txt-hot">WR# 绝不接 ROM</text>
         </svg>`,
       },
       hw1: {
@@ -714,18 +705,18 @@ window.CO_TOOLS = (function () {
       },
       interleave8: {
         name: '第 4 章测试主观题一（64KB 低位交叉 8 体并行）',
-        desc: '16 根地址线、8 根数据线，M/IO# 高电平访存，RD# 读、WR# 写。用 8 片 8K×8 RAM + 74LS138 实现低位交叉 8 体并行！',
+        desc: '16 根地址线、8 根数据线，M/IO# 高电平访存，RD# 读、WR# 写。用 8 片 8K×8 RAM + 74LS138 实现低位交叉 8 体并行。',
         g1: 'M/IO#（高电平访存）',
         g2a: 'GND（0）',
         g2b: 'GND（0）',
-        cba: 'A2, A1, A0（低 3 位选体！）',
+        cba: 'A2, A1, A0（低 3 位选体）',
         rows: Array.from({ length: 8 }, (_, i) => ({
           zone: `体 M${i} (RAM${i})`,
           hex: `000${i}H, 000${(i + 8).toString(16).toUpperCase()}H, …, FFF${(8 + i).toString(16).toUpperCase()}H`,
           binStart: `0000000000000 ${i.toString(2).padStart(3, '0')}`,
           binEnd: `1111111111111 ${i.toString(2).padStart(3, '0')}`,
           chip: '1 片 8K×8 RAM',
-          addrLines: 'A15~A3（高 13 位！）',
+          addrLines: 'A15~A3（高 13 位）',
           cs: `Y${i}#`,
           wr: 'RD#→OE#, WR#→WE#',
         })),
@@ -764,24 +755,24 @@ window.CO_TOOLS = (function () {
           <polyline points="291,62 598,62 598,168" class="svg-arrow"/>
           <line x1="130" y1="146" x2="640" y2="146" class="svg-arrow-blue" stroke-width="2"/>
           <polyline points="130,224 598,224 598,218" class="svg-dash"/>
-          <text x="430" y="250" text-anchor="middle" class="svg-note">核心要点：低位交叉 = 低 3 位 A2A1A0 选体，高 13 位 A15~A3 进芯片！RAM6 末址是 FFFEH（步长 +8）</text>
+          <text x="430" y="250" text-anchor="middle" class="svg-note">低位交叉 = 低 3 位 A2A1A0 选体，高 13 位 A15~A3 进芯片；RAM6 末址 FFFEH（步长 +8）</text>
         </svg>`,
       },
     };
 
     container.innerHTML = `
-      <div class="card">
-        <h2>CPU 与主存连接 + 74LS138 片选地址划分器（老师点名压轴！）</h2>
+      <section class="tool-section">
+        <h2>CPU 与主存连接 + 74LS138 片选地址划分器</h2>
         <div class="btn-row" style="margin-bottom:14px">
-          <button class="btn sm ${defPreset === 'ex41' ? 'primary' : ''}" data-mem-p="ex41">例 4.1（PPT p.34）</button>
-          <button class="btn sm ${defPreset === 'hw1' ? 'primary' : ''}" data-mem-p="hw1">第 4 章作业 1（4K+12K）</button>
-          <button class="btn sm ${defPreset === 'interleave8' ? 'primary' : ''}" data-mem-p="interleave8">第 4 章测试（低位交叉 8 体）</button>
+          <button type="button" class="btn sm ${defPreset === 'ex41' ? 'primary' : ''}" data-mem-p="ex41">例 4.1（PPT p.34）</button>
+          <button type="button" class="btn sm ${defPreset === 'hw1' ? 'primary' : ''}" data-mem-p="hw1">作业 1（4K+12K）</button>
+          <button type="button" class="btn sm ${defPreset === 'interleave8' ? 'primary' : ''}" data-mem-p="interleave8">低位交叉 8 体</button>
         </div>
         <div id="memPresetOut"></div>
-      </div>
+      </section>
 
-      <div class="card">
-        <h3>自定义地址区间快速拆解器（验证任意变式题）</h3>
+      <section class="tool-section">
+        <h3>自定义地址区间快速拆解器</h3>
         <div class="form-grid">
           <div class="field"><label>起始十六进制地址（如 2000）</label><input id="memS" value="6000" /></div>
           <div class="field"><label>结束十六进制地址（如 3FFF）</label><input id="memE" value="67FF" /></div>
@@ -789,7 +780,7 @@ window.CO_TOOLS = (function () {
           <div class="field"><label>单片数据位宽（4 或 8）</label><select id="memChipW"><option value="8" selected>8 位</option><option value="4">4 位（需 2 片位扩展）</option></select></div>
         </div>
         <div id="memCustomOut"></div>
-      </div>
+      </section>
     `;
 
     function showPreset(key) {
@@ -797,12 +788,12 @@ window.CO_TOOLS = (function () {
       container.querySelectorAll('[data-mem-p]').forEach((b) => b.classList.toggle('primary', b.dataset.memP === key));
       container.querySelector('#memPresetOut').innerHTML = `
         <div class="why-box"><strong class="label">${p.name}：</strong>${p.desc}</div>
-        <div class="grid-2" style="margin-bottom:10px">
-          <div class="stat-card"><span class="stat-label">74LS138 使能控制端</span><strong>G1 = ${p.g1} ｜ G2A# = ${p.g2a} ｜ G2B# = ${p.g2b}</strong></div>
-          <div class="stat-card"><span class="stat-label">74LS138 译码输入端 (C, B, A)</span><strong>${p.cba}</strong></div>
+        <div class="kv-grid">
+          <div class="kv-box"><span class="kv-label">74LS138 使能控制端</span><strong>G1 = ${p.g1} ｜ G2A# = ${p.g2a} ｜ G2B# = ${p.g2b}</strong></div>
+          <div class="kv-box"><span class="kv-label">74LS138 译码输入端 (C, B, A)</span><strong>${p.cba}</strong></div>
         </div>
         <div class="table-wrap"><table>
-          <thead><tr><th>区域</th><th>十六进制范围</th><th>二进制地址码（首 / 末）</th><th>芯片选型</th><th>片内地址线</th><th>片选 &amp; 读写</th></tr></thead>
+          <thead><tr><th>区域</th><th>十六进制范围</th><th>二进制地址码（首 / 末）</th><th>芯片选型</th><th>片内地址线</th><th>片选与读写</th></tr></thead>
           <tbody>
             ${p.rows
               .map(
@@ -847,7 +838,7 @@ window.CO_TOOLS = (function () {
           选用 <strong>${chipK}K×${chipW} 位</strong>芯片需 <strong>${groups} 组 × ${8 / chipW} 片 = ${totalChips} 片</strong>；
           片内地址线接 <code>A${addrBits - 1} ~ A0</code>（共 ${addrBits} 根）。
         </div>
-        <div class="mono" style="font-size:13px;line-height:1.8">
+        <div class="mono" style="font-size:13px;line-height:1.8;overflow-x:auto">
           首址：${bS.replace(/(.{4})/g, '$1 ')} (${s.toString(16).toUpperCase().padStart(4, '0')}H)<br>
           末址：${bE.replace(/(.{4})/g, '$1 ')} (${e.toString(16).toUpperCase().padStart(4, '0')}H)<br>
           掩码：<strong>${same.replace(/(.{4})/g, '$1 ')}</strong>（0/1 为高位固定片选条件，x 为片内/组内变化位）
@@ -867,8 +858,8 @@ window.CO_TOOLS = (function () {
     const defBlock = (preset && preset.blockB) || 32;
     const defWays = (preset && preset.ways) || 4;
     container.innerHTML = `
-      <div class="card">
-        <h2>Cache 地址字段划分 &amp; 块号映射计算器</h2>
+      <section class="tool-section">
+        <h2>Cache 地址字段划分与块号映射计算器</h2>
         <div class="form-grid">
           <div class="field"><label>主存容量（MB，按字节编址）</label><input id="caMem" type="number" step="any" value="${defMem}" /></div>
           <div class="field"><label>Cache 容量（KB）</label><input id="caSize" type="number" step="any" value="${defCache}" /></div>
@@ -885,13 +876,13 @@ window.CO_TOOLS = (function () {
           <div class="field"><label>测试映射：主存块号 j</label><input id="caJ" type="number" value="19" /></div>
         </div>
         <div class="btn-row" style="margin-bottom:12px">
-          <button class="btn sm primary" data-ca-p="16,8,32,set,4,19">例 4.11（16MB / 8KB / 32B / 4路）</button>
-          <button class="btn sm" data-ca-p="1,8,128,direct,1,67">第 4 章测试（1MB / 8KB / 128B / 直接）</button>
-          <button class="btn sm" data-ca-p="1,8,128,set,2,67">第 4 章测试（1MB / 8KB / 128B / 2路）</button>
-          <button class="btn sm" data-ca-p="64,32,64,set,8,100">进阶变式（64MB / 32KB / 64B / 8路）</button>
+          <button type="button" class="btn sm primary" data-ca-p="16,8,32,set,4,19">例 4.11（4路）</button>
+          <button type="button" class="btn sm" data-ca-p="1,8,128,direct,1,67">测试（直接）</button>
+          <button type="button" class="btn sm" data-ca-p="1,8,128,set,2,67">测试（2路）</button>
+          <button type="button" class="btn sm" data-ca-p="64,32,64,set,8,100">进阶（8路）</button>
         </div>
         <div id="caOut"></div>
-      </div>
+      </section>
     `;
 
     function isPow2(x) {
@@ -924,11 +915,9 @@ window.CO_TOOLS = (function () {
       let barHtml = '';
       let mapDesc = '';
       let tagBits = 0,
-        midBits = 0,
-        midName = '';
+        midBits = 0;
 
       if (mode === 'direct') {
-        midName = 'Cache 字块地址 (c)';
         midBits = c;
         tagBits = M - c - b;
         barHtml = `
@@ -950,7 +939,6 @@ window.CO_TOOLS = (function () {
         const r = Math.round(Math.log2(ways));
         const q = c - r;
         const Q = 1 << q;
-        midName = `组地址 (q = c - r)`;
         midBits = q;
         tagBits = M - q - b;
         barHtml = `
@@ -963,12 +951,12 @@ window.CO_TOOLS = (function () {
       out.innerHTML = `
         <div class="cache-bar">${barHtml}</div>
         <div class="why-box">
-          <strong>逐步推导：</strong><br>
-          ① 主存容量 $= 2^{${M}}\\text{ B} \\Rightarrow$ 主存地址 <strong>${M} 位</strong>，主存总块数 $= ${memBlocks.toLocaleString()}$ 块；<br>
-          ② 块大小 $= ${blockB}\\text{ B} = 2^{${b}}\\text{ B} \\Rightarrow$ 字块内地址 $b = \\mathbf{${b}}$ 位；<br>
-          ③ Cache 容量 $= 2^{${Cbits}}\\text{ B} \\Rightarrow$ Cache 总块数 $= 2^{${c}} = \\mathbf{${cacheBlocks}}$ 块；<br>
-          ④ 校验字段总宽：${tagBits}${midBits ? ' + ' + midBits : ''} + ${b} = <strong>${M} 位</strong> ✓。<br>
-          ⑤ 块映射示例：${mapDesc}
+          <strong class="label">逐步推导：</strong><br>
+          1. 主存容量 $= 2^{${M}}\\text{ B} \\Rightarrow$ 主存地址 <strong>${M} 位</strong>，主存总块数 $= ${memBlocks.toLocaleString()}$ 块；<br>
+          2. 块大小 $= ${blockB}\\text{ B} = 2^{${b}}\\text{ B} \\Rightarrow$ 字块内地址 $b = \\mathbf{${b}}$ 位；<br>
+          3. Cache 容量 $= 2^{${Cbits}}\\text{ B} \\Rightarrow$ Cache 总块数 $= 2^{${c}} = \\mathbf{${cacheBlocks}}$ 块；<br>
+          4. 字段总宽校验：${tagBits}${midBits ? ' + ' + midBits : ''} + ${b} = <strong>${M} 位</strong> ✓。<br>
+          5. 块映射示例：${mapDesc}
         </div>`;
       if (window.CO_APP) window.CO_APP.renderMath(out);
     }
@@ -992,8 +980,8 @@ window.CO_TOOLS = (function () {
   // ==================== 6. 指令系统双小工具（扩展操作码 + 相对寻址） ====================
   function renderIsaTab(container) {
     container.innerHTML = `
-      <div class="card">
-        <h2>① 扩展操作码编码空间守恒验算器</h2>
+      <section class="tool-section">
+        <h2>扩展操作码编码空间守恒验算器</h2>
         <div class="form-grid">
           <div class="field"><label>指令字长 L（位）</label><input id="opL" type="number" value="16" /></div>
           <div class="field"><label>每个地址字段位数 a</label><input id="opA" type="number" value="6" /></div>
@@ -1001,14 +989,14 @@ window.CO_TOOLS = (function () {
           <div class="field"><label>一地址指令条数 N₁</label><input id="opN1" type="number" value="254" /></div>
         </div>
         <div class="btn-row" style="margin-bottom:10px">
-          <button class="btn sm primary" data-op-p="16,6,12,254">第 6 章习题 17（12 / 254 → 128）</button>
-          <button class="btn sm" data-op-p="16,4,15,15">复习 PPT p.47（4位地址）</button>
+          <button type="button" class="btn sm primary" data-op-p="16,6,12,254">习题 17（12 / 254 → 128）</button>
+          <button type="button" class="btn sm" data-op-p="16,4,15,15">PPT p.47（4位地址）</button>
         </div>
         <div id="opOut"></div>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2>② 相对寻址 PC 与补码位移量计算器（避开「漏加指令长度」坑！）</h2>
+      <section class="tool-section">
+        <h2>相对寻址 PC 与补码位移量计算器</h2>
         <div class="form-grid">
           <div class="field">
             <label>题干给的 PC 时机</label>
@@ -1026,15 +1014,15 @@ window.CO_TOOLS = (function () {
               <option value="toOffset">已知目标地址 EA → 反推 8 位补码位移量</option>
             </select>
           </div>
-          <div class="field"><label>位移量（十六进制如 06 / FC）或目标地址（如 2008）</label><input id="relVal" value="06" /></div>
+          <div class="field"><label>位移量（如 06 / FC）或目标地址（如 2008）</label><input id="relVal" value="06" /></div>
         </div>
         <div class="btn-row" style="margin-bottom:10px">
-          <button class="btn sm primary" data-rel-p="before,2000,2,toOffset,2008">PPT p.66（2000H→2008H 反推 06H）</button>
-          <button class="btn sm" data-rel-p="after,2004,2,toTarget,FC">题库填空 17（取指后 2004H + FCH）</button>
-          <button class="btn sm" data-rel-p="before,4000,1,toTarget,06">第 6 章习题 14（按字 4000H + 06H）</button>
+          <button type="button" class="btn sm primary" data-rel-p="before,2000,2,toOffset,2008">PPT p.66（2000H→2008H）</button>
+          <button type="button" class="btn sm" data-rel-p="after,2004,2,toTarget,FC">题库填空 17（2004H+FCH）</button>
+          <button type="button" class="btn sm" data-rel-p="before,4000,1,toTarget,06">按字（4000H+06H）</button>
         </div>
         <div id="relOut"></div>
-      </div>
+      </section>
     `;
 
     function calcOp() {
@@ -1050,10 +1038,10 @@ window.CO_TOOLS = (function () {
       const op2Bits = L - 2 * a;
       out.innerHTML =
         rem0 < 0
-          ? `<div class="trap-box">编码空间超限！总空间 $2^{${L}}=${total}$，已消耗 ${used2 + used1}，溢出 ${-rem0}。</div>`
+          ? `<div class="trap-box">编码空间超限：总空间 $2^{${L}}=${total}$，已消耗 ${used2 + used1}，溢出 ${-rem0}。</div>`
           : `<div class="why-box">
               二地址 OP 占 ${op2Bits} 位（共 ${Math.pow(2, op2Bits)} 个编码），用掉 ${n2} 条，剩 ${Math.pow(2, op2Bits) - n2} 个前缀 → 一地址可用 ${(Math.pow(2, op2Bits) - n2) * Math.pow(2, a)} 个编码；<br>
-              一地址用掉 ${n1} 条，剩 ${(Math.pow(2, op2Bits) - n2) * Math.pow(2, a) - n1} 个前缀 → <strong>零地址最多还可定义 ${rem0} 条</strong>！<br>
+              一地址用掉 ${n1} 条，剩 ${(Math.pow(2, op2Bits) - n2) * Math.pow(2, a) - n1} 个前缀 → <strong>零地址最多还可定义 ${rem0} 条</strong>。<br>
               <small>守恒校验：$2^{${L}} - ${n2}\\times 2^{${2 * a}} - ${n1}\\times 2^{${a}} = ${total} - ${used2} - ${used1} = \\mathbf{${rem0}}$</small>
             </div>`;
       if (window.CO_APP) window.CO_APP.renderMath(out);
@@ -1075,17 +1063,17 @@ window.CO_TOOLS = (function () {
         const off = v >= 128 ? v - 256 : v;
         const ea = pcAfter + off;
         out.innerHTML = `<div class="why-box">
-          ① 取指结束后 <code>PC = ${pcAfter.toString(16).toUpperCase().padStart(4, '0')}H</code>${when === 'before' ? `（${pc.toString(16).toUpperCase()}H + ${len}）` : '（题目已给取指后值）'}；<br>
-          ② 8 位补码 <code>${v.toString(16).toUpperCase().padStart(2, '0')}H</code> = 十进制 <strong>${off}</strong>；<br>
-          ③ 转移目标地址 <strong>EA = ${ea.toString(16).toUpperCase().padStart(4, '0')}H</strong>。
+          1. 取指结束后 <code>PC = ${pcAfter.toString(16).toUpperCase().padStart(4, '0')}H</code>${when === 'before' ? `（${pc.toString(16).toUpperCase()}H + ${len}）` : '（题目已给取指后值）'}；<br>
+          2. 8 位补码 <code>${v.toString(16).toUpperCase().padStart(2, '0')}H</code> = 十进制 <strong>${off}</strong>；<br>
+          3. 转移目标地址 <strong>EA = ${ea.toString(16).toUpperCase().padStart(4, '0')}H</strong>。
         </div>`;
       } else {
         const diff = v - pcAfter;
         const hexOff = (diff & 0xff).toString(16).toUpperCase().padStart(2, '0');
         out.innerHTML = `<div class="why-box">
-          ① 取指结束后 <code>PC = ${pcAfter.toString(16).toUpperCase().padStart(4, '0')}H</code>；<br>
-          ② 所需位移量 $= ${v.toString(16).toUpperCase()}H - ${pcAfter.toString(16).toUpperCase()}H = ${diff}$（十进制）；<br>
-          ③ 8 位补码位移字段 = <strong>${diff < -128 || diff > 127 ? '超出 8 位补码范围 (-128~+127)！' : hexOff + 'H'}</strong>。
+          1. 取指结束后 <code>PC = ${pcAfter.toString(16).toUpperCase().padStart(4, '0')}H</code>；<br>
+          2. 所需位移量 $= ${v.toString(16).toUpperCase()}H - ${pcAfter.toString(16).toUpperCase()}H = ${diff}$（十进制）；<br>
+          3. 8 位补码位移字段 = <strong>${diff < -128 || diff > 127 ? '超出 8 位补码范围 (-128~+127)' : hexOff + 'H'}</strong>。
         </div>`;
       }
     }
@@ -1117,39 +1105,52 @@ window.CO_TOOLS = (function () {
     calcRel();
   }
 
+  function mountSingle(stage, id, preset = null) {
+    if (!stage) return;
+    if (id === 'code') renderCodeTab(stage, preset);
+    else if (id === 'mul') renderMulTab(stage, preset);
+    else if (id === 'fp') renderFpTab(stage, preset);
+    else if (id === 'mem') renderMemTab(stage, preset);
+    else if (id === 'cache') renderCacheTab(stage, preset);
+    else renderIsaTab(stage, preset);
+  }
+
   return {
+    mountSingle,
     mount(root, initialTab = 'mul', preset = null) {
       const tabs = [
-        { id: 'mul', label: '① 原码一位乘' },
-        { id: 'fp', label: '② 补码浮点加减' },
-        { id: 'mem', label: '③ 74LS138 主存连接' },
-        { id: 'cache', label: '④ Cache 地址划分' },
-        { id: 'code', label: '⑤ 编码 & IEEE 754' },
-        { id: 'isa', label: '⑥ 扩展操作码 & 相对寻址' },
+        { id: 'mul', label: '原码乘' },
+        { id: 'fp', label: '浮点' },
+        { id: 'mem', label: '主存' },
+        { id: 'cache', label: 'Cache' },
+        { id: 'code', label: '编码' },
+        { id: 'isa', label: '指令' },
       ];
       let cur = tabs.some((t) => t.id === initialTab) ? initialTab : 'mul';
       root.innerHTML = `
-        <div class="page-head">
-          <h1>6 合 1 交互步进演算自检器</h1>
-          <div class="page-meta">先自己在纸上手算，再用下方步进演算器逐拍核对——卡在哪一步立刻定位！</div>
-        </div>
-        <div class="tool-tabs">
-          ${tabs.map((t) => `<button class="tool-tab ${t.id === cur ? 'active' : ''}" data-t="${t.id}">${t.label}</button>`).join('')}
+        <div class="seg-bar" style="--seg-cols:${tabs.length}" role="tablist" aria-label="交互工具切换">
+          ${tabs
+            .map(
+              (t) =>
+                `<button type="button" class="seg-btn ${t.id === cur ? 'active' : ''}" role="tab" aria-selected="${
+                  t.id === cur ? 'true' : 'false'
+                }" data-t="${t.id}">${t.label}</button>`
+            )
+            .join('')}
         </div>
         <div id="toolStage"></div>
       `;
       const stage = root.querySelector('#toolStage');
       const openTab = (id, p) => {
         cur = id;
-        root.querySelectorAll('.tool-tab').forEach((b) => b.classList.toggle('active', b.dataset.t === id));
-        if (id === 'code') renderCodeTab(stage, p);
-        else if (id === 'mul') renderMulTab(stage, p);
-        else if (id === 'fp') renderFpTab(stage, p);
-        else if (id === 'mem') renderMemTab(stage, p);
-        else if (id === 'cache') renderCacheTab(stage, p);
-        else renderIsaTab(stage, p);
+        root.querySelectorAll('.seg-btn').forEach((b) => {
+          const active = b.dataset.t === id;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        mountSingle(stage, id, p);
       };
-      root.querySelectorAll('.tool-tab').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t, null)));
+      root.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t, null)));
       openTab(cur, preset);
     },
   };

@@ -2,143 +2,216 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>计算机组成原理 · 冲 90+ 作战站（王聪班）</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231e4b8f'/><text x='16' y='21' text-anchor='middle' font-size='13' font-weight='800' fill='white' font-family='sans-serif'>CO</text></svg>" />
-  <meta name="description" content="计算机组成原理期末冲 90+ 作战站：71 页复习 PPT 原理精讲、5 合 1 交互步进演算自检器、5 大王牌大题 SOP、223 题全解析刷题库、2 套闭卷仿真模考与 Cloudflare D1 多端同步。" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>计算机组成原理 · 复习讲义</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232B4C73'/><text x='16' y='21' text-anchor='middle' font-size='13' font-weight='700' fill='%23FAF8F4' font-family='sans-serif'>CO</text></svg>" />
+  <meta name="description" content="计算机组成原理期末复习讲义：5 大王牌计算/画图大题、6 章原理精讲、6 合 1 交互步进演算器、223 题全解析题库、2 套闭卷仿真模考与云端同步。" />
+  <meta name="theme-color" content="#FAF8F4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141619" media="(prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="./css/style.css?v=3" />
+  <link rel="stylesheet" href="./css/style.css?v=4" />
   <script defer src="./vendor/katex/katex.min.js"></script>
   <script defer src="./vendor/katex/auto-render.min.js"></script>
   <script defer src="./js/data-plan.js?v=2"></script>
   <script defer src="./js/data-chapters.js?v=2"></script>
   <script defer src="./js/data-big.js?v=2"></script>
   <script defer src="./js/data-bank.js?v=2"></script>
-  <script defer src="./js/tools.js?v=2"></script>
+  <script defer src="./js/tools.js?v=4"></script>
   <script defer src="./js/sync.js?v=3"></script>
-  <script defer src="./js/app.js?v=3"></script>
+  <script defer src="./js/app.js?v=4"></script>
 </head>
 <body class="locked">
   <div id="accessGate" class="access-gate" aria-label="邀请码与同步码登录"></div>
+
   <header class="topbar">
     <div class="topbar-left">
-      <button id="menuToggle" class="icon-btn mobile-only" aria-label="展开导航">☰</button>
-      <a href="#overview" class="brand" data-route="overview">
-        <span class="brand-badge">CO</span>
-        <div class="brand-text">
-          <span class="brand-title">计算机组成原理 · 冲 90+ 作战站</span>
-          <span class="brand-sub">王聪班 · 2026秋 · 原理讲透 + 步进演算 + 223 题库</span>
-        </div>
-      </a>
+      <button id="backBtn" class="topbar-back" type="button" hidden aria-label="返回上一级">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12.5 4.5L7 10l5.5 5.5"/>
+        </svg>
+        <span>返回</span>
+      </button>
+      <a id="topbarBrand" href="#big" class="topbar-brand">计组讲义</a>
+      <span id="topbarTitle" class="topbar-title" hidden></span>
     </div>
     <div class="topbar-right">
-      <div class="countdown-pill" id="countdownPill" title="2027-01-08 期末考试倒计时">
-        <span class="dot"></span>
-        <span id="countdownText">距 1.8 考试</span>
-      </div>
-      <div class="progress-pill" title="11 天路线与知识点综合掌握度">
-        <span id="globalProgressText">0%</span>
-        <div class="mini-bar"><div class="mini-bar-fill" id="globalProgressFill"></div></div>
-      </div>
-      <button id="cloudBtn" class="cloud-btn" data-state="local" title="多设备云端同步与 JSON 备份" aria-label="多设备云端同步与 JSON 备份">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 18.5H6a4.5 4.5 0 0 1-.5-9A6.9 6.9 0 0 1 19 9a4.9 4.9 0 0 1 .1 9.5h-1M9 16l2.2 2.2L16 13"/></svg>
+      <button id="cloudBtn" class="cloud-btn" data-state="local" type="button" title="云端同步与账号管理" aria-label="云端同步与账号管理">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5.5 15.2H5.2a3.7 3.7 0 0 1-.4-7.4A5.7 5.7 0 0 1 15.8 7.5a4 4 0 0 1 .1 7.7H15"/>
+          <path d="M7.5 13l2 2 3.8-4"/>
+        </svg>
         <span id="cloudLabel">云同步</span>
       </button>
-      <button id="themeToggle" class="icon-btn" title="切换深色/浅色模式" aria-label="切换深色/浅色模式">◐</button>
+      <button id="themeToggle" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
+        <svg class="icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="3.4"/>
+          <path d="M10 2.5v1.6M10 15.9v1.6M2.5 10h1.6M15.9 10h1.6M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M15.3 4.7l-1.1 1.1M5.8 14.2l-1.1 1.1"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16.2 12.1A6.6 6.6 0 0 1 7.9 3.8a6.7 6.7 0 1 0 8.3 8.3z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
   <div class="shell">
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="讲义目录">
       <div class="sidebar-inner">
         <div class="nav-group">
-          <div class="nav-group-label">总控与工具</div>
-          <a href="#overview" class="nav-item active" data-route="overview">
-            <span class="nav-icon">🗺️</span>
-            <span>11 天碎片路线 &amp; 考情</span>
+          <div class="nav-group-label">核心复习</div>
+          <a href="#big" class="nav-item" data-route="big">
+            <span>核心大题</span>
+            <span class="nav-count" id="bigBadge">0/13</span>
+          </a>
+          <a href="#chapters" class="nav-item" data-route="chapters">
+            <span>章节总览</span>
           </a>
           <a href="#tools" class="nav-item" data-route="tools">
-            <span class="nav-icon">🧮</span>
-            <span>6 合 1 交互步进演算器</span>
-            <span class="nav-badge accent">核心</span>
-          </a>
-          <a href="#cheatsheet" class="nav-item" data-route="cheatsheet">
-            <span class="nav-icon">⚡</span>
-            <span>考前 15 分钟急救总表</span>
+            <span>交互工具</span>
           </a>
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-label">原理精讲（紧贴 71 页复习 PPT）</div>
+          <div class="nav-group-label">六章讲义</div>
           <a href="#ch1" class="nav-item" data-route="ch1">
-            <span class="nav-tag">第1章</span>
-            <span>系统概述 &amp; 性能公式</span>
+            <span class="nav-ch-num">一</span>
+            <span>系统概述与性能</span>
             <span class="check-dot" data-ch-dot="ch1"></span>
           </a>
           <a href="#ch2" class="nav-item" data-route="ch2">
-            <span class="nav-tag hot">第2章</span>
-            <span>数据表示 · 定点乘 · 浮点</span>
+            <span class="nav-ch-num">二</span>
+            <span>数据表示与运算</span>
             <span class="check-dot" data-ch-dot="ch2"></span>
           </a>
           <a href="#ch3" class="nav-item" data-route="ch3">
-            <span class="nav-tag">第3章</span>
-            <span>系统总线 · 判优 · 互锁</span>
+            <span class="nav-ch-num">三</span>
+            <span>系统总线</span>
             <span class="check-dot" data-ch-dot="ch3"></span>
           </a>
           <a href="#ch4" class="nav-item" data-route="ch4">
-            <span class="nav-tag hot">第4章</span>
-            <span>存储 · 74LS138 · Cache</span>
+            <span class="nav-ch-num">四</span>
+            <span>存储系统与 Cache</span>
             <span class="check-dot" data-ch-dot="ch4"></span>
           </a>
           <a href="#ch5" class="nav-item" data-route="ch5">
-            <span class="nav-tag hot">第5章</span>
-            <span>指令系统 · 10 种寻址</span>
+            <span class="nav-ch-num">五</span>
+            <span>指令系统与寻址</span>
             <span class="check-dot" data-ch-dot="ch5"></span>
           </a>
           <a href="#ch6" class="nav-item" data-route="ch6">
-            <span class="nav-tag">第6章</span>
-            <span>输入输出 · DMA 窃取</span>
+            <span class="nav-ch-num">六</span>
+            <span>输入输出与 DMA</span>
             <span class="check-dot" data-ch-dot="ch6"></span>
           </a>
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-label">刷题 · 大题 · 全真模考</div>
-          <a href="#big" class="nav-item" data-route="big">
-            <span class="nav-icon">🔥</span>
-            <span>5 大王牌计算/画图大题</span>
-            <span class="nav-badge" id="bigBadge">0/13</span>
+          <div class="nav-group-label">刷题与模考</div>
+          <a href="#overview" class="nav-item" data-route="overview">
+            <span>11 天复习路线</span>
           </a>
           <a href="#bank" class="nav-item" data-route="bank">
-            <span class="nav-icon">🎯</span>
-            <span>223 题全解析刷题库</span>
-            <span class="nav-badge" id="bankBadge">0/223</span>
+            <span>223 题刷题库</span>
+            <span class="nav-count" id="bankBadge">0/223</span>
           </a>
           <a href="#bank?onlyWrong=1" class="nav-item" data-route="wrong">
-            <span class="nav-icon">📌</span>
-            <span>我的个人错题本</span>
-            <span class="nav-badge warn" id="wrongBadge">0</span>
+            <span>个人错题本</span>
+            <span class="nav-count warn" id="wrongBadge">0</span>
           </a>
           <a href="#mocks" class="nav-item" data-route="mocks">
-            <span class="nav-icon">⏱️</span>
-            <span>闭卷仿真模拟卷 (A / B)</span>
+            <span>闭卷仿真模拟卷</span>
+          </a>
+          <a href="#cheatsheet" class="nav-item" data-route="cheatsheet">
+            <span>考前急救总表</span>
           </a>
         </div>
 
         <div class="sidebar-footer">
-          <div class="rule-callout">
-            <strong>老师点名三大压轴</strong>：定点数原码一位乘 · 补码浮点数加减 · 74LS138 主存连接图（外加 Cache 划分与指令寻址）。
+          <div class="sidebar-status">
+            <span id="countdownText">距 1.8 考试</span>
+            <span class="tabular" id="globalProgressText">0%</span>
+          </div>
+          <div class="thin-track" aria-hidden="true">
+            <div class="thin-track-fill" id="globalProgressFill"></div>
           </div>
         </div>
       </div>
     </aside>
 
-    <div id="backdrop" class="backdrop"></div>
-
     <main class="main" id="mainContent" tabindex="-1">
-      <div class="loading-state">正在加载计算机组成原理作战站…</div>
+      <div class="loading-state">正在加载复习讲义…</div>
     </main>
   </div>
+
+  <nav class="tabbar" id="tabbar" aria-label="底部导航">
+    <a href="#big" class="tabbar-item" data-tab="big">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.5 3.5h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z"/>
+        <path d="M7 7.5h6M7 10.5h6M7 13.5h3.5"/>
+      </svg>
+      <span>核心大题</span>
+    </a>
+    <a href="#chapters" class="tabbar-item" data-tab="chapters">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 4.5h4.8a2.2 2.2 0 0 1 2.2 2.2v9.8a1.6 1.6 0 0 0-1.6-1.6H3.5V4.5z"/>
+        <path d="M16.5 4.5h-4.8a2.2 2.2 0 0 0-2.2 2.2v9.8a1.6 1.6 0 0 1 1.6-1.6h5.4V4.5z"/>
+      </svg>
+      <span>章节总览</span>
+    </a>
+    <a href="#tools" class="tabbar-item" data-tab="tools">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="3" width="12" height="14" rx="1.8"/>
+        <path d="M6.8 6.5h6.4M7 10h1.5M11.5 10H13M7 13h1.5M11.5 13H13"/>
+      </svg>
+      <span>交互工具</span>
+    </a>
+    <button type="button" class="tabbar-item" id="moreTabBtn" data-tab="more" aria-expanded="false" aria-controls="moreDrawer">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="5" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+        <circle cx="10" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+        <circle cx="15" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+      </svg>
+      <span>更多</span>
+    </button>
+  </nav>
+
+  <div id="moreBackdrop" class="sheet-backdrop" hidden></div>
+  <section id="moreDrawer" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="更多复习入口" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">更多复习入口</div>
+        <div class="sheet-meta" id="sheetStatusLine">距 1.8 考试 · 综合进度 0%</div>
+      </div>
+      <button type="button" class="icon-btn" id="closeMoreBtn" aria-label="关闭抽屉">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
+        </svg>
+      </button>
+    </div>
+    <div class="sheet-list">
+      <a href="#overview" class="sheet-row" data-sheet-route="overview">
+        <span class="sheet-row-main">11 天碎片化复习路线</span>
+        <span class="sheet-row-sub tabular" id="sheetTasksStat">0/28</span>
+      </a>
+      <a href="#bank" class="sheet-row" data-sheet-route="bank">
+        <span class="sheet-row-main">223 题全解析刷题库</span>
+        <span class="sheet-row-sub tabular" id="sheetBankStat">0/223</span>
+      </a>
+      <a href="#bank?onlyWrong=1" class="sheet-row" data-sheet-route="wrong">
+        <span class="sheet-row-main">个人错题本</span>
+        <span class="sheet-row-sub warn tabular" id="sheetWrongStat">0 题</span>
+      </a>
+      <a href="#mocks" class="sheet-row" data-sheet-route="mocks">
+        <span class="sheet-row-main">闭卷仿真模拟卷（A / B）</span>
+        <span class="sheet-row-sub">100 分钟</span>
+      </a>
+      <a href="#cheatsheet" class="sheet-row" data-sheet-route="cheatsheet">
+        <span class="sheet-row-main">考前 15 分钟急救总表</span>
+        <span class="sheet-row-sub">6 张对照表</span>
+      </a>
+    </div>
+  </section>
 
   <dialog id="cloudDlg" class="cloud-dialog"></dialog>
   <input id="importer" type="file" accept=".json,application/json" hidden />
